@@ -3,6 +3,7 @@ import { createClaimResultRoutes } from "./assessment/controllers/claim-result.c
 import { createGetResultRoutes } from "./assessment/controllers/get-result.controllers";
 import { createListResultsRoutes } from "./assessment/controllers/list-results.controllers";
 import { createSubmitTestRoutes } from "./assessment/controllers/submit-test.controllers";
+import type { CachePort } from "./cache/cache-port";
 import type { Db } from "./db/client";
 import { globalErrorHandler } from "./errors";
 import type { Auth } from "./identity/auth";
@@ -13,7 +14,7 @@ export const OPENAPI_CONFIG = {
   info: { title: "MBTI API", version: "0.1.0" },
 } as const;
 
-export function createApp(db: Db, auth?: Auth) {
+export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
   const app = new OpenAPIHono();
   app.onError(globalErrorHandler);
   // Better Auth owns /api/auth/* (sign-in, callback, sign-out, get-session).
@@ -26,6 +27,6 @@ export function createApp(db: Db, auth?: Auth) {
   }
   // Guests and signed-in users both use these: the session is optional (no auth → guest only).
   app.route("/", createSubmitTestRoutes(db, auth));
-  app.route("/", createGetResultRoutes(db, auth));
+  app.route("/", createGetResultRoutes(db, auth, cache));
   return app;
 }

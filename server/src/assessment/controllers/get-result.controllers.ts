@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
+import type { CachePort } from "../../cache/cache-port";
 import type { Db } from "../../db/client";
 import { InternalServerErrorResponse, globalErrorHandler } from "../../errors";
 import type { Auth } from "../../identity/auth";
@@ -17,7 +18,7 @@ import {
 import { getResult, ResultNotFoundError, type ResultViewer } from "../services/get-result.services";
 import { AUTH_REQUIRED_BODY, RESULT_NOT_FOUND_BODY, resultRequestHook } from "./result-errors";
 
-export function createGetResultRoutes(db: Db, auth?: Auth) {
+export function createGetResultRoutes(db: Db, auth?: Auth, cache?: CachePort) {
   const optionalAuth = createOptionalAuth(auth);
 
   const getResultRoute = createRoute({
@@ -70,7 +71,7 @@ export function createGetResultRoutes(db: Db, auth?: Auth) {
     else return c.json(AUTH_REQUIRED_BODY, 400);
 
     try {
-      return c.json(await getResult(db, resultId, viewer), 200);
+      return c.json(await getResult(db, resultId, viewer, cache), 200);
     } catch (err) {
       // Same status and body whether the result is missing or not yours.
       if (err instanceof ResultNotFoundError) return c.json(RESULT_NOT_FOUND_BODY, 404);

@@ -44,6 +44,18 @@ BOUNDED CONTEXTS:
   - `vitest.config.ts` ตั้ง `test.env.DATABASE_URL` เป็นฐาน test ให้โค้ดที่ยังอ่าน `DATABASE_URL` ข้างใน test ด้วย
 - ห้ามตั้ง `TEST_DATABASE_URL` บนระบบ deploy และห้ามรัน test ใน pipeline ที่ต่อฐานจริง
 
+## Cache (Upstash Redis, CACHE-1)
+
+- env (ไม่บังคับ): `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`
+  - ตั้งครบทั้งคู่ = เปิดแคช
+  - ไม่ตั้งทั้งคู่ = ปิดแคช (อ่าน DB ตามเดิม)
+  - ตั้งตัวเดียว = ปิดแคช + เตือนครั้งเดียวตอนสตาร์ท (บอกแค่ชื่อตัวที่ขาด)
+  - อ่านที่ `cacheFromEnv()` (`server/src/cache/cache-from-env.ts`) ครั้งเดียวใน `src/dev.ts`
+- แคชเฉพาะ compatibility ต่อ type ของ GET /results/:resultId (key `type-compat:v1:<TYPE>`, TTL 24 ชม.) หลัง ownership check เท่านั้น
+- **กฎ: แก้ seed ของ `mbti_type_compatibility` เมื่อไหร่ ต้องเพิ่มเวอร์ชัน key** (`COMPAT_CACHE_KEY_VERSION` ใน `server/src/assessment/services/compatibility-cache.ts`, v1 → v2) TTL เป็นแค่เซฟตี้เน็ต
+- Assessment ใช้แคชผ่าน `CachePort` + `cacheAside` (`server/src/cache/`) เท่านั้น ห้าม import adapter ของ Upstash ตรง fail-open/timeout/validate อยู่ใน `cacheAside` จุดเดียว
+- test ห้ามต่อ Upstash จริง: ใช้ fake ใน `server/src/cache/testing/memory-cache.ts` smoke กับของจริงรันมือ: `cd server && bun run cache:smoke` (พิมพ์แค่ OK/FAIL)
+
 ## Dependency rules (lint:deps)
 
 - warning `missing-tsc-transpiler` ของ `bun run lint:deps` รู้แล้วและปลอดภัย: `tsPreCompilationDeps: true` ต้องใช้ tsc แต่ typescript 7.0 อยู่นอกช่วงที่ depcruise รองรับ ตัวที่แยก import จริงคือ swc (ตรวจแล้วว่าเห็นครบ รวม `import type`)

@@ -1,5 +1,12 @@
+import { CACHE_TIMEOUT_MS, cacheAside } from "../../cache/cache-aside";
+import type { CachePort } from "../../cache/cache-port";
 import type { Db } from "../../db/client";
 import { type Breakdown, toBreakdown } from "./breakdown";
+import {
+  COMPAT_CACHE_TTL_SECONDS,
+  CompatibilityRowsSchema,
+  compatCacheKey,
+} from "./compatibility-cache";
 import {
   findCompatibilityByType,
   findResultWithTypeInfoById,
@@ -44,6 +51,8 @@ export async function getResult(
   db: Db,
   resultId: string,
   viewer: ResultViewer,
+  cache?: CachePort,
+  cacheTimeoutMs = CACHE_TIMEOUT_MS,
 ): Promise<GetResultResponse> {
   const row = await findResultWithTypeInfoById(db, resultId);
 
@@ -53,7 +62,16 @@ export async function getResult(
     throw new ResultNotFoundError();
   }
 
-  const compatibility = await findCompatibilityByType(db, row.mbtiType);
+  // Only after the ownership check: a 404 never touches the cache. Reference data only,
+  // keyed by the type from the DB row (no user data in the key or the value).
+  const compatibility = await cacheAside({
+    cache,
+    key: compatCacheKey(row.mbtiType),
+    ttlSeconds: COMPAT_CACHE_TTL_SECONDS,
+    schema: CompatibilityRowsSchema,
+    load: () => findCompatibilityByType(db, row.mbtiType),
+    timeoutMs: cacheTimeoutMs,
+  });
 
   return {
     mbtiType: row.mbtiType,

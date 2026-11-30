@@ -1,5 +1,6 @@
 import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, OPENAPI_CONFIG } from "./app";
+import { cacheFromEnv } from "./cache/cache-from-env";
 import { createDb } from "./db/client";
 import { authConfigFromEnv, createAuth } from "./identity/auth";
 import { AUTH_TEST_PAGE_PATH, authTestPageHtml } from "./identity/dev/auth-test-page";
@@ -7,7 +8,9 @@ import { AUTH_TEST_PAGE_PATH, authTestPageHtml } from "./identity/dev/auth-test-
 // Local dev server only (Bun). Not the Workers entry: that needs wrangler.toml later.
 const { db } = createDb();
 const auth = createAuth(db, authConfigFromEnv());
-const app = createApp(db, auth);
+// Optional: both UPSTASH_REDIS_REST_* set → cache on; neither → off; one → off + a warning.
+const cache = cacheFromEnv();
+const app = createApp(db, auth, cache);
 
 app.doc("/doc", OPENAPI_CONFIG);
 app.get("/scalar", Scalar({ url: "/doc" }));
