@@ -159,3 +159,13 @@
 - ไม่ได้ทำ: `docs/architecture.md` เป็นกราฟ mermaid ที่สร้างจาก dependency graph (ไม่มีหัวข้อหรือข้อความ) ล่าสุดอยู่ที่ commit `a4d9b8b` และยังไม่มี Sharing รอผู้ใช้เลือกทาง
 - `bun run verify` เขียว: lint:deps 117 modules / 378 dependencies และเทส 28 ไฟล์ 485 เทส
 - ถัดไป: รีวิวโค้ดและความปลอดภัยของ backend ทั้งหมด (รวม 415 ของ POST /test/submit และ POST /share และหนี้ rate-limit SD-1)
+
+### ปิด session 2026-12-01 (เพิ่มเติมหลังปิด Epic)
+- ADR-006 แก้ 3 รอบ: ลบเลขบรรทัดของ node_modules, ติดป้ายสถานะหลักฐาน "(วิเคราะห์/สังเกต — ยังไม่ได้ทดสอบ)" ให้ข้อที่ยังไม่มีเทส, mutation 2 ของ S2 ใช้ป้าย "(รัน mutation 1 ครั้งตอน S2 GREEN แล้วย้อนกลับ ไม่มีเทสถาวร)", ข้อ "เช็กก่อนแล้วค่อยสร้าง" เขียนใหม่โดยไม่อ้าง mutation A, 415 ไม่มีเทสล็อก (grep แล้ว)
+- `bun run verify` เขียว: 28 ไฟล์ 485 เทส
+- ชุดปิด Epic ผู้ใช้ commit แล้ว (`40512a6`) ที่ยังไม่ commit มีแค่หัวข้อนี้ใน HANDOFF
+- ค้าง:
+  - `docs/architecture.md`: รอเลือกทาง (ก) สร้างกราฟ depcruise ใหม่ทั้งไฟล์ หรือ (ข) เขียนเอกสารสรุปแยก
+  - หนี้เข้ารีวิวข้อ ②: เทส race เก็บแค่ `String(error)` ไม่มี `error.cause.code` จึงยืนยันไม่ได้ว่า mutation A ล้มด้วย unique violation
+  - ข้อมูลความเข้ากันใน `seed-data.ts` เป็นกฎ placeholder (TODO รอ content design จริง) ไม่พบแหล่งอ้างอิงใน repo เทสล็อกแค่จำนวนรวม ความสมมาตร และคู่ตัวอย่าง ไม่ได้ล็อกรายการครบ 16 type
+- ถัดไป: รีวิวโค้ดและความปลอดภัยของ backend ทั้งหมด (415, rate-limit SD-1)
