@@ -38,7 +38,11 @@ export class ResultNotFoundError extends Error {
  */
 export type ResultViewer = { guestToken: string } | { userId: string };
 
-const isOwner = (
+/**
+ * The one definition of "this viewer owns this result". Exported for Assessment's published
+ * API (src/assessment/public/), which wraps it; never re-exported from there as is.
+ */
+export const isOwner = (
   row: { guestToken: string | null; userId: string | null },
   viewer: ResultViewer,
 ) =>

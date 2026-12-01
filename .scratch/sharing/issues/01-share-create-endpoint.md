@@ -19,7 +19,8 @@
 - `200` → `{ shareToken }` เดิม (ผลนี้มีลิงก์อยู่แล้ว)
 - `400 INVALID_RESULT_ID` → ไม่ส่ง `resultId` หรือไม่ใช่ UUID
 - `400 AUTH_REQUIRED` → ไม่มีทั้ง `X-Guest-Token` และ session, หรือ `X-Guest-Token` เป็นค่าว่าง (pattern เดิมของ `GET /results/:resultId`)
-- `400` (body ไม่ใช่ JSON) → พฤติกรรมที่รับตาม `POST /test/submit` เดิม ดู "รับตามของเดิม" ข้างล่าง
+- `400` (body ไม่ใช่ JSON) → `{ error: { code: "INVALID_RESULT_ID", message: "Request body must be valid JSON" } }` (รูปเดียวกับ `POST /test/submit` ดู "รับตามของเดิม" ข้างล่าง)
+- `415` (`Content-Type` ไม่ใช่ JSON) → known gap ปล่อยไว้เหมือน submit
 - `404 RESULT_NOT_FOUND` → ส่ง proof มาแต่ไม่ใช่เจ้าของ หรือไม่มีผลนั้น (ตัวเดียวกันทุกกรณี)
 - response ไม่มี `shareUrl` เพราะ frontend ประกอบ URL เอง
 
@@ -27,7 +28,12 @@
 `POST /test/submit` ตั้ง `body.required: true` (`server/src/assessment/controllers/submit-test.controllers.ts:31-34`)
 - Hono throw `HTTPException(400, "Malformed JSON in request body")` ก่อนถึง hook (`node_modules/hono/dist/validator/validator.js:18`)
 - submit ดัก exception นี้ใน `onError` แล้วแปลงเป็น body ของตัวเอง (`submit-test.controllers.ts:64-69`)
-- S1 รับพฤติกรรม "ได้ 400" ตามนี้ ส่วนรูป body ให้ยืนยันตอน GREEN (ดูหัวข้อท้าย)
+- body ที่ submit ตอบจริงคือ `{ error: { code: "INVALID_ANSWERS", message: "Request body must be valid JSON" } }` (`server/src/error-responses.test.ts:39`) เป็น code ของ body ใน route นั้น + ข้อความตายตัว
+- S1 ทำแบบเดียวกัน (ล็อกตอน GREEN 2026-12-01): `onError` ของ route แปลง `HTTPException` 400 เป็น `{ error: { code: "INVALID_RESULT_ID", message: "Request body must be valid JSON" } }` (`INVALID_JSON_BODY` ใน `src/sharing/schema/errors.ts`)
+
+### Known gap: `Content-Type` ที่ไม่ใช่ JSON ได้ 415
+- `@hono/zod-openapi` 1.6.3 ตอบ `415 Unsupported Media Type` เองก่อนถึง validator (`node_modules/@hono/zod-openapi/dist/index.cjs:119-126`) เหมือน `POST /test/submit`
+- ปล่อยไว้ตามเดิม ไม่แก้และไม่มีเทส รอรีวิวข้อ 2
 
 ## ข้อตัดสินใจที่ล็อกแล้ว
 1. **1 ผล = 1 ลิงก์:** กดแชร์ซ้ำได้ลิงก์เดิม ทำด้วย `UNIQUE(result_id)` + `ON CONFLICT` ไม่ใช่เช็กก่อนแล้วค่อยสร้าง และต้องมี migration ใหม่ต่อจาก `0007` (ล่าสุดคือ `server/drizzle/0007_workable_zombie.sql`)
@@ -77,7 +83,22 @@
   - Given ผลที่ยังไม่มีลิงก์
   - When เจ้าของเรียก `POST /share` 2 ครั้งพร้อมกัน
   - Then ทั้งคู่ได้ `shareToken` เดียวกัน มี 1 แถว และได้ `201` หนึ่งครั้งกับ `200` หนึ่งครั้ง
-  - เทส concurrency จริง ตามที่ยืนยันใน "ผลจากการอ่านโค้ด (ก)"
+  - เทสที่ครอบ (อัปเดต 2026-12-01):
+    1. **HTTP 2 request พร้อมกัน ×5 รอบ** (`server/src/share-create.test.ts`, describe "AC3")
+       - pool ของแอปนับ connection ที่ถูกยืมพร้อมกันได้ ผลคือรอบ 0 มักได้ 1 (pool ยังมี connection เดียว) ส่วนรอบ 1-4 ได้ 2
+       - assertion: ค่าสูงสุดต้องเป็น 2
+       - สิ่งที่พิสูจน์: 2 request ทำงานซ้อนกันบนคนละ connection
+       - สิ่งที่ไม่พิสูจน์: ไม่ได้บังคับให้ INSERT ชนกันขณะอีกตัวยังไม่ commit
+    2. **transaction A แบบกำหนดผลได้แน่นอน** (`server/src/sharing/services/create-share.race.test.ts`)
+       - connection แยก `BEGIN` + insert `share_link` (token A) ค้างไว้
+       - `createShare` จาก pool ของแอปยัง pending หลัง 300ms (ใช้ `Promise.race` กับ timer)
+       - `COMMIT` แล้วได้ `{ shareToken: A, created: false }` (กรณี 200) และมี 1 แถว
+       - มี try/finally ที่ `ROLLBACK` + ปิด connection เสมอ และ timeout 15s
+       - mutation A (ตัด ON CONFLICT) และ B (ตอบ created เสมอ) แดงที่ assertion ผลลัพธ์
+  - ข้อจำกัดที่ยังเหลือ:
+    - ไม่มีเทสกรณีที่ transaction A **ROLLBACK** (ตัวที่รอควรสร้างแถวใหม่และได้ 201)
+    - เทส 2 ไม่ได้ผ่านชั้น HTTP: แปลง `created` → 200 อยู่ใน controller ซึ่งเทส 1 และ AC2 ครอบอยู่
+    - เวลา 300ms เป็นแค่ขั้นต่ำที่ยืนยันว่ายังรอ ไม่ใช่การพิสูจน์ว่าจะรอตลอดไป
 - **AC4 แชร์ไม่ได้ (มี proof)**
   - Given ผู้ถามส่ง proof มาแล้ว แต่ไม่ใช่เจ้าของผล หรือไม่มีผลนั้น
   - When เรียก `POST /share`
@@ -105,6 +126,10 @@
   - Then ได้ `400 INVALID_RESULT_ID`
   - Given ไม่มีทั้ง `X-Guest-Token` และ session (หรือ `X-Guest-Token` ว่าง หรือ session cookie ใช้ไม่ได้)
   - Then ได้ `400 AUTH_REQUIRED`
+  - Given `X-Guest-Token` ว่าง และ `resultId` ผิดพร้อมกัน
+  - Then ได้ `400 AUTH_REQUIRED` เป็นพฤติกรรมที่ตั้งใจ เพราะ zod-openapi ตรวจ header ก่อน body (ล็อกด้วยเทส)
+  - Given body ไม่ใช่ JSON
+  - Then ได้ `400 { error: { code: "INVALID_RESULT_ID", message: "Request body must be valid JSON" } }` (ล็อกด้วยเทส)
   - ทุกกรณีไม่มีแถวใหม่
   - error body ทุกตัวของ `/share/*` ตรงกับ literal ที่ตกลงในข้อตัดสินใจ 13
 - **AC10 public/ ของใบนี้**
@@ -190,14 +215,12 @@
 - สกัดฟังก์ชันอ่านตัวตนผู้ถามให้ `get-result` controller ใช้ร่วม: เสนอได้ แต่ไม่แก้ของเดิมในใบนี้
 
 ## ให้ยืนยันกับโค้ดจริงตอน RED/GREEN
-- **ชื่อที่เสนอใน public/** (ให้ผู้ใช้ยืนยัน): `findOwnedResult`, `createViewerReader`, `testResult`
-- **ค่า security ใน OpenAPI ของ `/share`** (`OPTIONAL_SESSION_SECURITY` อยู่ใน identity): ทางที่เสนอระบุไว้ในรายงาน RED ต้องยืนยันก่อน GREEN
-- **รูป body เมื่อ body ไม่ใช่ JSON:** อาจปล่อยให้ `globalErrorHandler` คืน `err.getResponse()` ของ Hono (`server/src/errors.ts:51`) หรือแปลงเป็น JSON แบบ submit ยังไม่ได้ตัดสิน
-- **`Content-Type` ที่ไม่ใช่ JSON:** `@hono/zod-openapi` 1.6.3 ตอบ `415` (`node_modules/@hono/zod-openapi/dist/index.cjs:119-126`) ซึ่งไม่อยู่ใน AC
-- **ลำดับ validation:** zod-openapi ตรวจ query → param → header → body (`index.cjs:96-111`, `:127-138`)
-  - ของ S1 คือ header ก่อน body ดังนั้น `X-Guest-Token` ว่างร่วมกับ `resultId` ผิด จะได้ `AUTH_REQUIRED`
-  - ส่วน GET /results ตรวจ param ก่อน header จึงได้ `INVALID_RESULT_ID` (`error-responses.test.ts:126-131`)
-  - AC ไม่ได้ระบุกรณีผสมนี้
+ข้อที่เคยค้างในหัวข้อนี้ได้ข้อสรุปแล้วทั้งหมดตอน GREEN 2026-12-01:
+- **ชื่อใน public/:** ใช้ `findOwnedResult`, `createViewerReader`, `testResult`
+- **ค่า security ใน OpenAPI:** Sharing เขียน `[{}, { sessionCookie: [] }]` เองใน `src/sharing/schema/create-share.schema.ts` และเทส OpenAPI เทียบกับ `/results/{resultId}`
+- **body ไม่ใช่ JSON และลำดับ validation:** ล็อกใน AC9
+- **`Content-Type` ไม่ใช่ JSON:** เป็น known gap (ดูหัวข้อ API)
+- **ลำดับ validation ของ S1:** header ก่อน body (`index.cjs:96-111`, `:127-138`) ส่วน GET /results ตรวจ param ก่อน header (`error-responses.test.ts:126-131`)
 
 ## เกณฑ์เสร็จ
 - `cd server && bun run verify` เขียว (check → typecheck → lint:deps → test)

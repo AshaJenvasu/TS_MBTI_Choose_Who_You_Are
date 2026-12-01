@@ -3,11 +3,13 @@ import { createClaimResultRoutes } from "./assessment/controllers/claim-result.c
 import { createGetResultRoutes } from "./assessment/controllers/get-result.controllers";
 import { createListResultsRoutes } from "./assessment/controllers/list-results.controllers";
 import { createSubmitTestRoutes } from "./assessment/controllers/submit-test.controllers";
+import { createViewerReader } from "./assessment/public";
 import type { CachePort } from "./cache/cache-port";
 import type { Db } from "./db/client";
 import { globalErrorHandler } from "./errors";
 import type { Auth } from "./identity/auth";
 import { createMeRoutes } from "./identity/controllers/me.controllers";
+import { createShareRoutes } from "./sharing/controllers/create-share.controllers";
 
 export const OPENAPI_CONFIG = {
   openapi: "3.0.0",
@@ -28,5 +30,7 @@ export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
   // Guests and signed-in users both use these: the session is optional (no auth → guest only).
   app.route("/", createSubmitTestRoutes(db, auth));
   app.route("/", createGetResultRoutes(db, auth, cache));
+  // Sharing gets "who is asking" injected (it never imports identity), like the CachePort above.
+  app.route("/", createShareRoutes(db, createViewerReader(auth)));
   return app;
 }

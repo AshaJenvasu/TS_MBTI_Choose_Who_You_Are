@@ -89,6 +89,8 @@ describe("clearTestData — the shared clearAll calls the guard before any DELET
 
     expect(sql[0]).toMatch(/select\s+current_database\(\)/i);
     expect(sql.slice(1)).toEqual([
+      // share_link first: its FK to test_result is ON DELETE RESTRICT (S1).
+      `delete from share_link`,
       `delete from test_result`,
       `delete from session`,
       `delete from account`,

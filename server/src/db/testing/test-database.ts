@@ -95,7 +95,9 @@ export async function assertTestDatabase(db: Queryable): Promise<void> {
 /** The shared clearAll: guard first, then delete the per-test rows (never reference data). */
 export async function clearTestData(db: Queryable): Promise<void> {
   await assertTestDatabase(db);
-  // FK order: test_result points at "user"; session/account cascade but are cleared explicitly.
+  // FK order: share_link points at test_result (RESTRICT), test_result points at "user";
+  // session/account cascade but are cleared explicitly.
+  await db.query(`delete from share_link`);
   await db.query(`delete from test_result`);
   await db.query(`delete from session`);
   await db.query(`delete from account`);

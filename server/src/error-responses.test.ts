@@ -37,6 +37,10 @@ const BAD_PAGE = {
   error: { code: "INVALID_PAGE", message: "page must be an integer from 1 to 1000" },
 };
 const BAD_JSON = { error: { code: "INVALID_ANSWERS", message: "Request body must be valid JSON" } };
+// POST /share (S1): malformed JSON in the same shape as submit, with the route's body code.
+const SHARE_BAD_JSON = {
+  error: { code: "INVALID_RESULT_ID", message: "Request body must be valid JSON" },
+};
 
 // Fixtures, set once (every request below fails, so nothing changes between tests).
 let alice: CookieJar;
@@ -94,6 +98,14 @@ function send({ path, method = "GET", headers = {}, body }: Req, jar?: CookieJar
   if (jar) h.Cookie = jar.header();
   return app.request(path, { method, headers: h, body });
 }
+
+/** A POST /share request with a JSON body (S1). */
+const shareReq = (body: unknown, headers: Record<string, string> = {}): Req => ({
+  path: "/share",
+  method: "POST",
+  headers: { "content-type": "application/json", ...headers },
+  body: JSON.stringify(body),
+});
 
 /** [case, request (built lazily, after the fixtures exist), status, exact body]. */
 type ExactCase = [string, () => [Req, CookieJar?], number, unknown];
@@ -287,6 +299,93 @@ const exactCases: ExactCase[] = [
     ],
     400,
     BAD_JSON,
+  ],
+
+  // POST /share (S1, optional session; zod-openapi checks the header before the body)
+  [
+    "POST share: resultId not a UUID (with token)",
+    () => [shareReq({ resultId: "not-a-uuid" }, { "X-Guest-Token": guest.token })],
+    400,
+    BAD_ID,
+  ],
+  [
+    "POST share: resultId missing (with token)",
+    () => [shareReq({}, { "X-Guest-Token": guest.token })],
+    400,
+    BAD_ID,
+  ],
+  [
+    "POST share: malformed JSON",
+    () => [
+      {
+        path: "/share",
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Guest-Token": guest.token },
+        body: "{ not json",
+      },
+    ],
+    400,
+    SHARE_BAD_JSON,
+  ],
+  [
+    "POST share: empty body with a JSON content-type",
+    () => [
+      {
+        path: "/share",
+        method: "POST",
+        headers: { "content-type": "application/json", "X-Guest-Token": guest.token },
+      },
+    ],
+    400,
+    SHARE_BAD_JSON,
+  ],
+  [
+    "POST share: no token, no session",
+    () => [shareReq({ resultId: guest.id })],
+    400,
+    AUTH_REQUIRED,
+  ],
+  [
+    "POST share: X-Guest-Token empty",
+    () => [shareReq({ resultId: guest.id }, { "X-Guest-Token": "" })],
+    400,
+    AUTH_REQUIRED,
+  ],
+  [
+    "POST share: no token, invalid session cookie",
+    () => [shareReq({ resultId: guest.id }), fakeSession()],
+    400,
+    AUTH_REQUIRED,
+  ],
+  [
+    "POST share: bad resultId AND empty token (header checked first)",
+    () => [shareReq({ resultId: "not-a-uuid" }, { "X-Guest-Token": "" })],
+    400,
+    AUTH_REQUIRED,
+  ],
+  [
+    "POST share: bad resultId, no token, no session (body checked before the proof)",
+    () => [shareReq({ resultId: "not-a-uuid" })],
+    400,
+    BAD_ID,
+  ],
+  [
+    "POST share: well-formed id that does not exist",
+    () => [shareReq({ resultId: nowhere }, { "X-Guest-Token": guest.token })],
+    404,
+    NOT_FOUND,
+  ],
+  [
+    "POST share: guest result with a wrong token",
+    () => [shareReq({ resultId: guest.id }, { "X-Guest-Token": nowhere })],
+    404,
+    NOT_FOUND,
+  ],
+  [
+    "POST share: someone else's result (Bob's, Alice's session)",
+    () => [shareReq({ resultId: bobsResultId }), alice],
+    404,
+    NOT_FOUND,
   ],
 ];
 

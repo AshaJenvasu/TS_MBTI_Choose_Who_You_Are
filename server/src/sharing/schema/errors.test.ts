@@ -12,6 +12,10 @@ const EXPECTED = {
   INVALID_RESULT_ID_BODY: {
     error: { code: "INVALID_RESULT_ID", message: "resultId must be a valid UUID" },
   },
+  // Malformed JSON body of POST /share: same shape as POST /test/submit's INVALID_ANSWERS case.
+  INVALID_JSON_BODY: {
+    error: { code: "INVALID_RESULT_ID", message: "Request body must be valid JSON" },
+  },
   SHARE_NOT_FOUND_BODY: { error: { code: "SHARE_NOT_FOUND", message: "Share link not found" } },
   INVALID_SHARE_TOKEN_BODY: {
     error: { code: "INVALID_SHARE_TOKEN", message: "shareToken must be a valid UUID" },

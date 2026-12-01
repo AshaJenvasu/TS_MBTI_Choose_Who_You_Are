@@ -4,7 +4,8 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, OPENAPI_CONFIG } from "./app";
-import { createDb } from "./db/client";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { Db } from "./db/client";
 import { clearTestData } from "./db/testing/test-database";
 import { testDatabaseUrl } from "./db/testing/test-db-url";
 import { createAuth } from "./identity/auth";
@@ -20,7 +21,20 @@ import {
 // Test Postgres (a *_test database): created, migrated and seeded by src/db/testing/global-setup.ts.
 const url = testDatabaseUrl();
 const pool = new pg.Pool({ connectionString: url });
-const { db, close } = createDb(url);
+// The app's own pool (same as createDb, default max 10), kept here so AC3 can prove that the
+// racing requests really held two connections at the same time.
+const appPool = new pg.Pool({ connectionString: url });
+const db = drizzle(appPool) as Db;
+const close = () => appPool.end();
+let activeClients = 0;
+let maxActiveClients = 0;
+appPool.on("acquire", () => {
+  activeClients++;
+  maxActiveClients = Math.max(maxActiveClients, activeClients);
+});
+appPool.on("release", () => {
+  activeClients--;
+});
 const auth = createAuth(db, TEST_AUTH_CONFIG);
 const app = createApp(db, auth);
 const client = createTestClient(app);
@@ -37,6 +51,10 @@ const AUTH_REQUIRED = {
   error: { code: "AUTH_REQUIRED", message: "X-Guest-Token header is required" },
 };
 const BAD_ID = { error: { code: "INVALID_RESULT_ID", message: "resultId must be a valid UUID" } };
+// Malformed JSON: same shape as POST /test/submit (its body-validation code + this message).
+const BAD_JSON = {
+  error: { code: "INVALID_RESULT_ID", message: "Request body must be valid JSON" },
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -158,8 +176,10 @@ describe("POST /share — AC2 share again", () => {
 describe("POST /share — AC3 two shares at the same time", () => {
   it("both get the same shareToken, one 201 and one 200, and there is one row", async () => {
     // Several rounds: one race per fresh result, both requests in flight together.
+    const overlaps: number[] = [];
     for (let round = 0; round < 5; round++) {
       const guest = await insertResult();
+      maxActiveClients = activeClients;
 
       const responses = await Promise.all([
         share({ resultId: guest.id }, { token: guest.token! }),
@@ -173,7 +193,13 @@ describe("POST /share — AC3 two shares at the same time", () => {
       expect(await shareRows(guest.id), `round ${round}`).toEqual([
         { result_id: guest.id, token: a!.shareToken },
       ]);
+      // A real race: the two requests held two pooled connections at the same moment.
+      overlaps.push(maxActiveClients);
     }
+    // A real race, not two requests one after the other: in at least one round both requests
+    // held a pooled connection at the same moment. (Round 0 often shows 1: the pool still has
+    // a single connection and opens the second one only after the first request is done.)
+    expect(Math.max(...overlaps), `connections in use at once, per round: ${overlaps}`).toBe(2);
   });
 });
 
@@ -281,6 +307,30 @@ describe("POST /share — AC9 bad input", () => {
       expect(r.status).toBe(400);
       expect(await bodyOf(r)).toEqual(AUTH_REQUIRED);
     }
+    expect(await shareRows()).toEqual([]);
+  });
+});
+
+describe("POST /share — AC9 validation order and malformed body (behaviour locked on purpose)", () => {
+  it("empty X-Guest-Token AND bad resultId → 400 AUTH_REQUIRED (zod-openapi checks the header before the body)", async () => {
+    const res = await share({ resultId: "not-a-uuid" }, { token: "" });
+
+    expect(res.status).toBe(400);
+    expect(await bodyOf(res)).toEqual(AUTH_REQUIRED);
+    expect(await shareRows()).toEqual([]);
+  });
+
+  it("body is not JSON → 400 in the same shape as POST /test/submit (route code + fixed message)", async () => {
+    const guest = await insertResult();
+
+    const res = await app.request("/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Guest-Token": guest.token! },
+      body: "{not json",
+    });
+
+    expect(res.status).toBe(400);
+    expect(await bodyOf(res)).toEqual(BAD_JSON);
     expect(await shareRows()).toEqual([]);
   });
 });
