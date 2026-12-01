@@ -180,3 +180,8 @@ Tickets อยู่ที่ `.scratch/submit-test/issues/`
 - ผลสุดท้าย: test **68 passed + 1 todo (รวม 69)** ใน 5 test files, `tsc --noEmit` exit code 0 — ยังไม่ได้ commit
 - ยังไม่ได้ทำ: ใส่ response 500 ใน OpenAPI spec ของ `POST /test/submit`
 - (อัปเดตต่อ) ใส่ response 500 ใน OpenAPI แล้ว: schema กลาง `InternalServerErrorResponse` อยู่ใน `server/src/errors.ts` (route อื่นใช้ใน `responses[500]` ได้) และ `POST /test/submit` อ้างถึงแล้ว; `openapi.yaml` diff มีแค่ schema ใหม่ + response `"500"` ไม่มี behavior เปลี่ยน; test **69 passed + 1 todo (รวม 70)**, `tsc --noEmit` exit code 0 — ข้อ "ยังไม่ได้ทำ" ด้านบนจึงเสร็จแล้ว
+
+## UPDATE 1 ธ.ค. 2026
+- บรรทัด 67 และ 82 อ้าง `server/src/assessment/submit-test.route.ts` ซึ่งไม่มีแล้ว ไฟล์ถูกย้ายตาม ADR-004 (ตารางที่บรรทัด 103)
+- route + `TODO(security-debt)` ตอนนี้อยู่ที่ `server/src/assessment/controllers/submit-test.controllers.ts`
+- known gap: `Content-Type` ที่ไม่ใช่ JSON ได้ 415 จาก @hono/zod-openapi (ไม่อยู่ในรูป error กลาง) เหมือน POST /share ดู ADR-006

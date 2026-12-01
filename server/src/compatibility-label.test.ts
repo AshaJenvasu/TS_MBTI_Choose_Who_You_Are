@@ -21,6 +21,9 @@ function seedFacts(a: string, b: string): TypePairFacts {
 
 const allPairs = TYPES.flatMap((a) => TYPES.map((b) => [a, b] as const));
 
+// DO NOT DELETE these synthetic cases. The real seed never has two conditions true at once
+// (no type is its own golden pair, and golden pairs have no table row), so the 256-pair tests
+// below cannot catch a wrong decision order. Only these tests do (proven by mutation in S3).
 describe("compare label — AC2 decision order", () => {
   it("SAME_TYPE wins over GOLDEN_PAIR and the table (same type, even if the facts say otherwise)", () => {
     expect(compatibilityLabel("ENFP", "ENFP", { goldenPair: "ENFP", kind: "compatible" })).toBe(

@@ -64,3 +64,9 @@
 ### ทบทวนเมื่อ
 - typescript 7.1.0 ตัวจริงออก (ตอนนี้มีแค่ `7.1.0-beta` และ dev) ให้อัปเกรดแล้วดูว่า warning หายไหม หรือ
 - ถ้าวันหน้าอยากให้ warning หาย ให้พิจารณาเอา `tsPreCompilationDeps: true` ออก แต่ต้องรัน canary 51 เคสยืนยันก่อน (ยังไม่ verify)
+
+## UPDATE 1 ธ.ค. 2026 (Epic 4 S0)
+- บรรทัด 28 ("control 3 เคส: sharing/acl → assessment, …") เป็นของเดิมก่อน S0 ตอนนี้ไม่เป็นจริงแล้ว
+- S0 ตัดข้อยกเว้น `acl/` ออก และเปลี่ยนชื่อกฎ `sharing-to-assessment-only-via-acl` เป็น `sharing-to-assessment-only-via-public`
+- `sharing/acl → assessment/services` ตอนนี้เป็น violation (canary (ข)) ส่วน control ใหม่คือ `sharing/acl → assessment/public`
+- ดู `.scratch/sharing/issues/00-sharing-boundary-rule.md`, `server/src/dependency-rules.test.ts` และ ADR-006

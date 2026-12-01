@@ -16,8 +16,8 @@ BOUNDED CONTEXTS:
 - shareToken = token สาธารณะของ ShareLink (UUID จาก crypto.randomUUID()) ที่ใช้เปิดผลที่แชร์
 - SharedResultView = มุมมองผลที่แชร์ แบบ Anonymous เสมอ (mbtiType, character, house, goldenPair) ไม่มีชื่อ/ข้อมูลส่วนตัว/id ภายใน
 - CompatibilityLabel = ป้ายความเข้ากันของ 2 type: SAME_TYPE / GOLDEN_PAIR / COMPATIBLE / CHALLENGING / NEUTRAL (ตัดสินตามลำดับนี้ โดย COMPATIBLE/CHALLENGING มาจากตาราง mbti_type_compatibility)
-  LATEST EVENT FLOW: เจ้าของผล → ShareResultLink → ShareLinkGenerated; Visitor → ViewSharedResult → SharedResultViewed; Visitor (มีผลของตัวเอง) → CompareWithSharedResult → CompatibilityCalculated
-  CURRENT FEATURE: Epic 4 Sharing & Compare (tickets S1 POST /share, S2 GET /share/:shareToken, S3 GET /share/:shareToken/compare)
+  LATEST EVENT FLOW: เจ้าของผล → ShareResultLink (POST /share, X-Guest-Token หรือ session) → ShareLinkGenerated (201 ใหม่ / 200 ลิงก์เดิม, 1 ผล = 1 ลิงก์); Visitor → ViewSharedResult (GET /share/:shareToken, public) → SharedResultViewed (Anonymous view); Visitor (มีผลของตัวเอง) → CompareWithSharedResult (GET /share/:shareToken/compare?myResultId) → CompatibilityCalculated ({ label, myType, theirType }) | ไม่มี proof → 400 AUTH_REQUIRED | token ไม่พบ → 404 SHARE_NOT_FOUND | ไม่ใช่เจ้าของ/ไม่มีผล → 404 RESULT_NOT_FOUND
+  CURRENT FEATURE: Epic 4 Sharing & Compare (backend) ปิดแล้ว: S0 กฎ boundary, S1 POST /share, S2 GET /share/:shareToken, S3 compare (ดู ADR-006 และ `.scratch/sharing/HANDOFF.md`) · ถัดไป: รีวิวโค้ด/ความปลอดภัยของ backend ทั้งหมด รวมช่อง 415 (Content-Type ไม่ใช่ JSON) ของ POST /test/submit และ POST /share และหนี้ rate-limit SD-1
 
 ## Working style
 

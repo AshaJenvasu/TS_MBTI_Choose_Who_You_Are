@@ -7,7 +7,8 @@
   - S0 `00-sharing-boundary-rule.md`: เสร็จ ผู้ใช้ commit แล้ว
   - S1 `01-share-create-endpoint.md`: เสร็จ ผู้ใช้ commit แล้ว (`8019041`)
   - S2 `02-share-view-endpoint.md`: เสร็จ ผู้ใช้ commit แล้ว (`99ea35f`)
-  - S3 `03-share-compare-endpoint.md`: GREEN เสร็จ **ยังไม่ commit** (ดูหัวข้อ S3 ข้างล่าง)
+  - S3 `03-share-compare-endpoint.md`: เสร็จ ผู้ใช้ commit แล้ว (`a676db5`)
+  - ปิด Epic (เอกสาร + ERD): ทำแล้ว **ยังไม่ commit** (ดูหัวข้อ "ปิด Epic 4" ท้ายไฟล์)
 - `cd server && bun run verify` เขียว: check, typecheck, lint:deps (101 modules, 306 dependencies) และ test 22 ไฟล์ 410 เทส
 
 ### S0 (กฎ dependency-cruiser)
@@ -143,3 +144,18 @@
     - RED: ผล ENFP ที่ `matched_character_id` ชี้ไปตัวละครของ ISTJ (ไม่ติด FK/constraint) หน้า share แสดง "Type ENFP Placeholder" แทน "Type ISTJ Placeholder"
     - GREEN แล้ว SQL ยังเป็น 1 query 6 คอลัมน์
     - mutation (join กลับเป็น `mbti_type`) ทำให้เทสใหม่แดง ย้อนกลับแล้ว sha256 ตรง และ `git grep --untracked MUTATION` ไม่เจอ
+
+### ปิด Epic 4: เอกสารและ ERD (2026-12-01, ยังไม่ commit)
+- ใหม่:
+  - `docs/adr/006-sharing-share-link-and-compare.md`
+  - `.scratch/sharing/walkthrough-inventory.md` (ข้อเท็จจริงสำหรับทำ artifact อธิบาย flow)
+- แก้:
+  - `docs/adr/001-architecture-style.md`: หมายเหตุท้ายไฟล์ ชี้ไป public/ และ ADR-006
+  - `server/src/db/generate-erd.ts`: import สคีมาของ Sharing
+  - `docs/schema.dbml`: เพิ่ม `share_link` + FK restrict (รันแค่ `bun run src/db/generate-erd.ts --no-open` ไม่ได้รัน drizzle)
+  - `.claude/CLAUDE.md`: CURRENT FEATURE และ LATEST EVENT FLOW
+  - คอมเมนต์ "DO NOT DELETE" ในเทส AC2 ของ `server/src/compatibility-label.test.ts`
+  - หมายเหตุ "UPDATE 1 ธ.ค. 2026" ท้าย `.scratch/dependency-rules/HANDOFF.md` และ `.scratch/submit-test/HANDOFF.md`
+- ไม่ได้ทำ: `docs/architecture.md` เป็นกราฟ mermaid ที่สร้างจาก dependency graph (ไม่มีหัวข้อหรือข้อความ) ล่าสุดอยู่ที่ commit `a4d9b8b` และยังไม่มี Sharing รอผู้ใช้เลือกทาง
+- `bun run verify` เขียว: lint:deps 117 modules / 378 dependencies และเทส 28 ไฟล์ 485 เทส
+- ถัดไป: รีวิวโค้ดและความปลอดภัยของ backend ทั้งหมด (รวม 415 ของ POST /test/submit และ POST /share และหนี้ rate-limit SD-1)

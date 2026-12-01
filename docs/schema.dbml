@@ -113,6 +113,13 @@ table verification {
   }
 }
 
+table share_link {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  result_id uuid [not null, unique]
+  token uuid [not null, unique]
+  created_at "timestamp with time zone" [not null, default: `now()`]
+}
+
 ref character_mbti_type_mbti_type_info_type_code_fk: character.mbti_type > mbti_type_info.type_code [delete: no action, update: no action]
 
 ref mbti_type_compatibility_type_code_mbti_type_info_type_code_fk: mbti_type_compatibility.type_code > mbti_type_info.type_code [delete: no action, update: no action]
@@ -130,3 +137,5 @@ ref test_result_matched_character_id_character_id_fk: test_result.matched_charac
 ref account_user_id_user_id_fk: account.user_id > user.id [delete: cascade, update: no action]
 
 ref session_user_id_user_id_fk: session.user_id > user.id [delete: cascade, update: no action]
+
+ref share_link_result_id_test_result_id_fk: share_link.result_id > test_result.id [delete: restrict, update: no action]

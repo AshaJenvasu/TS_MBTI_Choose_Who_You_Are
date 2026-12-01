@@ -7,11 +7,12 @@ import { fileURLToPath } from "node:url";
 import { pgGenerate } from "drizzle-dbml-generator";
 import * as assessment from "../assessment/repositories/schema";
 import * as identity from "../identity/repositories/schema";
+import * as sharing from "../sharing/repositories/schema";
 
 const DBDIAGRAM_URL = "https://dbdiagram.io/d";
 const out = fileURLToPath(new URL("../../../docs/schema.dbml", import.meta.url));
 
-const dbml = pgGenerate({ schema: { ...assessment, ...identity }, out });
+const dbml = pgGenerate({ schema: { ...assessment, ...identity, ...sharing }, out });
 console.log(`ERD written: ${out}`);
 
 if (!process.argv.includes("--no-open")) {

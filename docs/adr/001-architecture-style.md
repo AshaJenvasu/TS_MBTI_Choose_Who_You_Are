@@ -19,3 +19,8 @@ Scale ของโปรเจกต์ (~1,000 users, budget 0 บาท, น�
 
 ## Alternatives Considered
 - **Microservices** — ปัดตก เพราะไม่มี traffic pattern ที่ต่างกันจริงจัง และเพิ่ม complexity โดยไม่มีประโยชน์ที่ scale นี้
+
+## หมายเหตุอัปเดต (2026-12-01)
+- "ACL เดียว (Assessment→Sharing)" ในหัวข้อ Context ยังเป็นชื่อความสัมพันธ์ใน Context Map
+- การบังคับจริงในโค้ดคือ Sharing เข้า Assessment ได้ผ่าน `server/src/assessment/public/` ทางเดียว ด้วยกฎ dependency-cruiser `sharing-to-assessment-only-via-public` (`server/.dependency-cruiser.cjs`) ซึ่งครอบทุกไฟล์ใน `src/sharing/` รวม `acl/`
+- รายละเอียดอยู่ใน ADR-006 (`docs/adr/006-sharing-share-link-and-compare.md`)
