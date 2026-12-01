@@ -2,9 +2,10 @@
 
 **Epic:** 4 — Sharing & Compare
 **Feature:** S — Sharing
-**Bounded Context:** Sharing (🟡 Supporting) — เป็นเจ้าของตาราง `share_link` อ่านผลจาก Assessment ผ่าน `src/assessment/public/` เท่านั้น
+**Bounded Context:** Sharing (🟡 Supporting) — เป็นเจ้าของตาราง `share_link` และ error body/schema ของ `/share/*` อ่านผลจาก Assessment ผ่าน `src/assessment/public/` เท่านั้น
 **น้ำหนัก:** 🟡 Supporting
-**Depends on:** ไม่พึ่งใบไหน (ใบแรกของ Epic)
+**Depends on:** ไม่พึ่งใบไหนในด้าน endpoint
+**Blocked by:** S0 (`00-sharing-boundary-rule.md`): กฎ dependency-cruiser + canary ต้องเขียวก่อน
 
 ## User Story
 **As a** เจ้าของผลการทำ test (guest ที่ถือ guest token หรือผู้ใช้ที่ login)
@@ -13,39 +14,55 @@
 
 ## API
 `POST /share` — proof อย่างใดอย่างหนึ่ง: `X-Guest-Token` หรือ session (guest token ก่อน เหมือน `GET /results/:resultId`)
-- body: `{ resultId }`
+- body (`required: true` เหมือน `POST /test/submit`): `{ resultId }`
 - `201` → `{ shareToken }` (สร้างครั้งแรก)
 - `200` → `{ shareToken }` เดิม (ผลนี้มีลิงก์อยู่แล้ว)
-- `400 INVALID_RESULT_ID` → ไม่ส่ง `resultId` หรือไม่ใช่ UUID (hook/body เดิมของ `result-errors.ts`)
-- `400 AUTH_REQUIRED` → ไม่มีทั้ง `X-Guest-Token` และ session (pattern เดิมของ `get-result.controllers.ts:71`)
+- `400 INVALID_RESULT_ID` → ไม่ส่ง `resultId` หรือไม่ใช่ UUID
+- `400 AUTH_REQUIRED` → ไม่มีทั้ง `X-Guest-Token` และ session, หรือ `X-Guest-Token` เป็นค่าว่าง (pattern เดิมของ `GET /results/:resultId`)
+- `400` (body ไม่ใช่ JSON) → พฤติกรรมที่รับตาม `POST /test/submit` เดิม ดู "รับตามของเดิม" ข้างล่าง
 - `404 RESULT_NOT_FOUND` → ส่ง proof มาแต่ไม่ใช่เจ้าของ หรือไม่มีผลนั้น (ตัวเดียวกันทุกกรณี)
 - response ไม่มี `shareUrl` เพราะ frontend ประกอบ URL เอง
 
+### รับตามของเดิม: body ไม่ใช่ JSON
+`POST /test/submit` ตั้ง `body.required: true` (`server/src/assessment/controllers/submit-test.controllers.ts:31-34`)
+- Hono throw `HTTPException(400, "Malformed JSON in request body")` ก่อนถึง hook (`node_modules/hono/dist/validator/validator.js:18`)
+- submit ดัก exception นี้ใน `onError` แล้วแปลงเป็น body ของตัวเอง (`submit-test.controllers.ts:64-69`)
+- S1 รับพฤติกรรม "ได้ 400" ตามนี้ ส่วนรูป body ให้ยืนยันตอน GREEN (ดูหัวข้อท้าย)
+
 ## ข้อตัดสินใจที่ล็อกแล้ว
-1. **1 ผล = 1 ลิงก์:** กดแชร์ซ้ำได้ลิงก์เดิม ทำด้วย `UNIQUE(result_id)` + `ON CONFLICT` ไม่ใช่เช็กก่อนแล้วค่อยสร้าง ต้องมี migration ใหม่ต่อจาก `0007` (ล่าสุดคือ `server/drizzle/0007_workable_zombie.sql`)
-2. **SharedResultView เป็น Anonymous เสมอ:** ไม่แสดงชื่อหรือข้อมูลส่วนตัว และไม่มีฟิลด์ชื่อเลย ใบนี้เกี่ยวตรงที่ response มีแค่ `shareToken`
+1. **1 ผล = 1 ลิงก์:** กดแชร์ซ้ำได้ลิงก์เดิม ทำด้วย `UNIQUE(result_id)` + `ON CONFLICT` ไม่ใช่เช็กก่อนแล้วค่อยสร้าง และต้องมี migration ใหม่ต่อจาก `0007` (ล่าสุดคือ `server/drizzle/0007_workable_zombie.sql`)
+2. **SharedResultView เป็น Anonymous เสมอ:** ใบนี้เกี่ยวตรงที่ response มีแค่ `shareToken`
 4. **Sharing อ่านข้อมูลจาก Assessment ผ่าน `src/assessment/public/` เท่านั้น:**
-   - สร้าง public/ ในใบนี้ ไม่แยกเป็น ticket
    - ฟังก์ชันใน public/ ห่อ `isOwner` เดิม (`server/src/assessment/services/get-result.services.ts:41-47`)
    - ห้ามเขียนนิยามเจ้าของผลซ้ำ และไม่ export `isOwner` ตรงๆ
-5. **POST /share ตอบเฉพาะ `{ shareToken }`:** ไม่มี `shareUrl`
+5. **POST /share ตอบเฉพาะ `{ shareToken }`**
 6. **shareToken สร้างด้วย `crypto.randomUUID()`:** FK `share_link.result_id` เป็น `ON DELETE RESTRICT`
 7. **ไม่ใช้แคชใน Epic นี้:** controller ติด `TODO(security-debt)` เรื่อง rate-limit (OWASP API4) ตามรูปแบบของ submit/claim
-9. **รูปแบบ error ใช้ร่วมกันทั้ง 3 ใบ:**
-   - ไม่มี proof เลย = `400 AUTH_REQUIRED`
-   - มี proof แต่ไม่ใช่เจ้าของ หรือไม่มีผลนั้น = `404 RESULT_NOT_FOUND` ตัวเดียวกัน
-   - `resultId`/`myResultId` ไม่ส่งหรือไม่ใช่ UUID = `400 INVALID_RESULT_ID` (hook/body เดิมของ `result-errors.ts`)
+9. **รูปแบบ error ร่วมกันของ 3 ใบ:**
+   - ไม่มี proof = `400 AUTH_REQUIRED`
+   - มี proof แต่ไม่ใช่เจ้าของ หรือไม่มีผล = `404 RESULT_NOT_FOUND` ตัวเดียวกัน
+   - `resultId`/`myResultId` ไม่ส่งหรือไม่ใช่ UUID = `400 INVALID_RESULT_ID`
    - `shareToken` ไม่ใช่ UUID = `400 INVALID_SHARE_TOKEN`
    - `shareToken` รูปแบบถูกแต่ไม่มีจริง = `404 SHARE_NOT_FOUND`
-   - body/code ใหม่สร้างด้วย `errorBody` (`server/src/errors.ts:26-31`)
 10. **ที่อยู่ของสคีมา `share_link`:** อยู่ที่ `src/sharing/repositories/schema.ts`
-    - FK ไป `test_result.id` อ้างผ่านตาราง `testResult` ที่ export จาก `src/assessment/public/` ใช้เพื่ออ้าง FK เท่านั้น Sharing ห้าม query `test_result` เอง
+    - FK ไป `test_result.id` อ้างผ่านตาราง `testResult` ที่ export จาก `src/assessment/public/` ใช้อ้าง FK เท่านั้น Sharing ห้าม query `test_result` เอง
     - เพิ่มไฟล์สคีมาของ Sharing ใน `server/drizzle.config.ts`
-11. **กฎ dependency-cruiser ใหม่:** ทุกไฟล์ใน `src/sharing/` รวม `acl/` import จาก `src/assessment/` ได้เฉพาะ `src/assessment/public/` โดยตัดข้อยกเว้นของ `acl/` ที่ `server/.dependency-cruiser.cjs:27` ออก
-12. **public/ มีฟังก์ชันเบา 3 ตัวสำหรับ Sharing** (ชื่อให้เสนอตอน RED):
-    - (1) โหลดผลพร้อมเช็กเจ้าของ: ห่อ `isOwner` เดิม และไม่ใช้ `getResult` เพราะ `getResult` โหลด compatibility และใช้แคชด้วย
-    - (2) โหลดผลโดยไม่เช็กเจ้าของ: ชื่อต้องบอกชัดว่า "เรียกได้เฉพาะหลังพิสูจน์สิทธิ์ด้วย share token แล้ว" (ใช้ใน S2)
-    - (3) อ่านตัวตนผู้ถามจาก `X-Guest-Token` + session: Sharing ใช้ได้โดยไม่ import identity ตรงๆ และใช้ logic เดียวกับ `get-result.controllers.ts:68-71`
+11. **กฎ dependency-cruiser ใหม่ (ทำใน S0):** ทุกไฟล์ใน `src/sharing/` (รวม `acl/`) import จาก `src/assessment/` ได้เฉพาะ `src/assessment/public/` ใช้ชื่อกฎ `sharing-to-assessment-only-via-public`
+12. **public/ ของใบนี้มี 3 อย่าง** (ชื่อเสนอตอน RED):
+    - ฟังก์ชันโหลดผลพร้อมเช็กเจ้าของ: ห่อ `isOwner` เดิม และไม่ใช้ `getResult` เพราะ `getResult` โหลด compatibility และใช้แคช
+    - ตัวสร้างฟังก์ชันอ่านตัวตนผู้ถาม: ใช้ logic เดียวกับ `get-result.controllers.ts:68-71`
+    - `testResult` สำหรับอ้าง FK เท่านั้น
+    - ฟังก์ชันโหลดผลโดยไม่เช็กเจ้าของอยู่ใน S2 ส่วน compat และ goldenPair อยู่ใน S3
+13. **Sharing เป็นเจ้าของ error body/schema ของ `/share/*` เอง:**
+    - อยู่ที่ไฟล์ `src/sharing/schema/errors.ts`
+    - รูป JSON เหมือนของเดิมเป๊ะ: `{ error: { code, message } }`
+    - code เดิม: `RESULT_NOT_FOUND`, `AUTH_REQUIRED`, `INVALID_RESULT_ID` code ใหม่: `SHARE_NOT_FOUND`, `INVALID_SHARE_TOKEN`
+    - มีเทสตรึงรูปแบบเทียบกับ literal ที่ตกลงกัน
+    - ห้าม import ของ assessment/identity เพื่อสิ่งนี้
+14. **Sharing ไม่มี type ของ identity:**
+    - route factory ของ Sharing รับ "ฟังก์ชันอ่านตัวตนผู้ถาม" ที่ type นิยามใน Sharing เอง
+    - `app.ts` เป็นคนต่อสาย ด้วย pattern เดียวกับการฉีด `CachePort` (`server/src/app.ts:17, 30`)
+    - ตัวสร้างฟังก์ชันนั้นอยู่ใน `src/assessment/public/` (ข้อ 12)
 
 ## Acceptance Criteria
 - **AC1 สร้างครั้งแรก**
@@ -59,16 +76,16 @@
 - **AC3 กดพร้อมกัน**
   - Given ผลที่ยังไม่มีลิงก์
   - When เจ้าของเรียก `POST /share` 2 ครั้งพร้อมกัน
-  - Then ทั้งคู่ได้ `shareToken` เดียวกัน และมี 1 แถว
-  - ต้องพิสูจน์ด้วยเทส concurrency จริง ก่อนล็อกสถานการณ์ของเทส ให้อ่านโค้ดและสคีมาเพื่อยืนยันก่อนว่า `UNIQUE` + `ON CONFLICT` ทำงานอย่างไรจริง
+  - Then ทั้งคู่ได้ `shareToken` เดียวกัน มี 1 แถว และได้ `201` หนึ่งครั้งกับ `200` หนึ่งครั้ง
+  - เทส concurrency จริง ตามที่ยืนยันใน "ผลจากการอ่านโค้ด (ก)"
 - **AC4 แชร์ไม่ได้ (มี proof)**
   - Given ผู้ถามส่ง proof มาแล้ว แต่ไม่ใช่เจ้าของผล หรือไม่มีผลนั้น
   - When เรียก `POST /share`
-  - Then ได้ `404 RESULT_NOT_FOUND` ตัวเดียวกันทุกกรณี (error body เดิมของ assessment) และไม่มีแถวใหม่
+  - Then ได้ `404 RESULT_NOT_FOUND` ที่ body เหมือนกันทุกกรณี และไม่มีแถวใหม่
 - **AC5 ผลที่ claim แล้ว**
   - Given ผล guest ที่ถูก claim แล้ว (`guest_token` ถูกล้าง)
   - When เจ้าของเรียก `POST /share` ด้วย session
-  - Then แชร์ได้ และลิงก์เดิม (ถ้ามี) ยังใช้ได้
+  - Then แชร์ได้ และลิงก์เดิม (ถ้ามี) ยังใช้ได้ คือได้ token เดิมและแถวเดิม
 - **AC6 สคีมาและ migration**
   - Given `src/sharing/repositories/schema.ts` ที่อ้าง FK ผ่าน `testResult` จาก `src/assessment/public/` และ `server/drizzle.config.ts` ที่มีไฟล์สคีมาของ Sharing
   - When รัน drizzle generate
@@ -78,45 +95,55 @@
     - `token` uuid NOT NULL UNIQUE
     - `created_at` timestamptz NOT NULL default now
   - และโค้ดของ Sharing ไม่ query `test_result` เอง
-- **AC7 กฎ dependency-cruiser และ canary**
-  - Given กฎใน `server/.dependency-cruiser.cjs` ที่ปรับแล้ว: ทุกไฟล์ใน `src/sharing/` (รวม `acl/`) import จาก `src/assessment/` ได้เฉพาะ `src/assessment/public/`
-  - When รัน canary ใน `server/src/dependency-rules.test.ts`
-  - Then ผลเป็นดังนี้:
-    - (ก) `sharing/acl` → `assessment/public/` ผ่าน
-    - (ข) `sharing/acl` → `assessment/services/` ถูกจับ
-    - (ค) `sharing/controllers` → `assessment/` ส่วนใน ถูกจับ
+- **AC7 ย้ายไป S0** (`00-sharing-boundary-rule.md`): กฎ dependency-cruiser + canary (ก)(ข)(ค)
 - **AC8 shape ของ response และ security-debt**
-  - Given response ใดๆ ของ `POST /share`
-  - Then ไม่มี `user_id` และ `guest_token`
+  - Given response `201`/`200` ของ `POST /share`
+  - Then มีแค่ `shareToken` ไม่มี `user_id` และ `guest_token`
   - และ controller ติด `TODO(security-debt)` เรื่อง rate-limit
-- **AC9 input ผิด**
+- **AC9 input ผิดและ error body**
   - Given `resultId` ไม่ส่งหรือไม่ใช่ UUID
   - Then ได้ `400 INVALID_RESULT_ID`
-  - Given ไม่มีทั้ง `X-Guest-Token` และ session
+  - Given ไม่มีทั้ง `X-Guest-Token` และ session (หรือ `X-Guest-Token` ว่าง หรือ session cookie ใช้ไม่ได้)
   - Then ได้ `400 AUTH_REQUIRED`
-  - ทั้งสองกรณีไม่มีแถวใหม่
-- **AC10 ฟังก์ชันเบา 3 ตัวใน `src/assessment/public/`**
-  - Given public/ มีฟังก์ชันตามข้อตัดสินใจ 12
-  - Then ฟังก์ชัน (1) ห่อ `isOwner` เดิม ไม่เขียนนิยามเจ้าของซ้ำ และไม่เรียก `getResult`
-  - Then ฟังก์ชัน (2) มีชื่อที่บอกว่าเรียกได้เฉพาะหลังพิสูจน์สิทธิ์ด้วย share token แล้ว
-  - Then ฟังก์ชัน (3) ใช้ logic เดียวกับ `get-result.controllers.ts:68-71` (guest token ก่อน แล้วค่อย session และไม่มี fallback) และ Sharing ใช้ได้โดยไม่ import `src/identity/` ตรงๆ
-  - ถ้าสกัด (3) ออกมาแล้ว `get-result` controller เรียกตัวเดียวกันได้ โดยพฤติกรรมเดิมไม่เปลี่ยนและเทสเดิมเขียวทั้งหมด ให้ทำ เพื่อให้นิยามผู้ถามมีที่เดียว
-  - ถ้าต้องเปลี่ยนพฤติกรรม ให้หยุดและรายงาน
+  - ทุกกรณีไม่มีแถวใหม่
+  - error body ทุกตัวของ `/share/*` ตรงกับ literal ที่ตกลงในข้อตัดสินใจ 13
+- **AC10 public/ ของใบนี้**
+  - Given `src/assessment/public/` ตามข้อตัดสินใจ 12
+  - Then public/ export ตรงตามรายการ ไม่มีของเกิน
+  - Then ฟังก์ชันโหลดผลพร้อมเช็กเจ้าของห่อ `isOwner` เดิม ไม่เขียนนิยามเจ้าของซ้ำ และไม่เรียก `getResult`
+  - Then ตัวสร้างฟังก์ชันอ่านตัวตนผู้ถามใช้ logic เดียวกับ `get-result.controllers.ts:68-71` (guest token ก่อน แล้วค่อย session และไม่มี fallback)
+  - Then Sharing ได้ฟังก์ชันนี้จากการฉีดใน `app.ts` โดยไม่ import `src/identity/`
 
 ## Backend Layer Breakdown
 - Migration: `share_link` (ลำดับถัดจาก `0007`) จาก `src/sharing/repositories/schema.ts`
-- Assessment public (`src/assessment/public/`):
-  - ฟังก์ชัน (1)-(3) ตามข้อตัดสินใจ 12
-  - `testResult` สำหรับอ้าง FK
-- dependency-cruiser: ปรับกฎตามข้อตัดสินใจ 11 และปรับ/เพิ่ม canary
-- Sharing repository: `INSERT ... ON CONFLICT (result_id)` และอ่าน token ที่มีอยู่
-- Sharing service: เช็กเจ้าของผ่านฟังก์ชัน (1) ก่อน แล้วค่อยสร้างหรือคืนลิงก์
+- Assessment public (`src/assessment/public/`): ของ 3 อย่างตามข้อตัดสินใจ 12
+- dependency-cruiser: ไม่อยู่ในใบนี้ ทำใน S0 แล้ว
+- Sharing schema:
+  - `src/sharing/schema/errors.ts` (body + Zod response schema)
+  - schema ของ request/response
+- Sharing repository: get-or-create ตาม "ผลจากการอ่านโค้ด (ก)"
+- Sharing service: เช็กเจ้าของผ่าน public/ ก่อน แล้วค่อยสร้างหรือคืนลิงก์
 - Route: `POST /share` + Zod schema (body, header) + `TODO(security-debt)` วางเหนือ `return routes.openapi(` เหมือน `claim-result.controllers.ts:64`
+- `app.ts`: ต่อสายฟังก์ชันอ่านตัวตนผู้ถามเข้า route factory ของ Sharing
+- `src/db/testing/test-database.ts`: `clearTestData` ต้องลบ `share_link` ก่อน `test_result` เพราะ FK RESTRICT ทำให้ลบผลที่มีลิงก์ไม่ได้
 
 รูปแบบ TODO ให้ตรงกับของเดิม:
 ```ts
 // TODO(security-debt): OWASP API4 — ยังไม่มี rate limit ของ POST /share (ทำพร้อม Cloudflare Rate Limiting ของ submit ก่อน deploy จริง)
 ```
+
+## ผลจากการอ่านโค้ด (ก): get-or-create
+- **SQL ที่ Drizzle 0.45 สร้างจริง** (ได้จาก `.toSQL()` โดยไม่ต่อ DB):
+  - insert: `insert into "share_link" ("id", "result_id", "token", "created_at") values (default, $1, $2, default) on conflict ("result_id") do nothing returning "token"`
+  - select: `select "token" from "share_link" where "share_link"."result_id" = $1`
+- **วิธีแยก 201/200:**
+  - insert ที่ได้ 1 แถวคืนมาแปลว่าสร้างใหม่ ตอบ `201`
+  - insert ที่ได้ 0 แถวแปลว่าชน (`DO NOTHING` ไม่คืนแถว) จึง select token เดิมแล้วตอบ `200`
+- **ตอนกดพร้อมกัน:** สองคำสั่ง autocommit ระดับ READ COMMITTED
+  - ถ้าอีก transaction insert `result_id` เดียวกันไว้แต่ยังไม่ commit, Postgres จะรอผลของ transaction นั้นก่อน (speculative insertion) เมื่อ commit แล้วจะ `DO NOTHING`
+  - select ที่ตามมาเป็น statement ใหม่ จึงเห็นแถวที่ commit แล้ว
+  - ข้อนี้มาจากเอกสาร Postgres เรื่อง `INSERT ... ON CONFLICT` ยังไม่ได้ทดลองกับ DB
+- **ทางเลือกที่ไม่ใช้:** `on conflict ("result_id") do update set "result_id" = $3 returning "token"` ได้แถวคืนทุกครั้ง แต่แยก 201/200 ไม่ได้ถ้าไม่ใช้ `xmax`
 
 ## OWASP
 | ข้อ | ความเสี่ยง | ครอบด้วย |
@@ -127,18 +154,30 @@
 | API4 | ไม่มี rate-limit | หนี้ตาม SD-1 (backlog Epic 5): `TODO(security-debt)` ใน controller |
 
 ## แผนเทส RED (เขียนก่อนโค้ด)
-- `POST /share — AC1 first share`: `returns 201 with { shareToken } and exactly one share_link row`
-- `POST /share — AC2 share again`: `returns 200 with the same shareToken, still one row`
-- `POST /share — AC3 two shares at the same time`: `both get the same shareToken and there is one row`
-- `POST /share — AC4 cannot share: one identical 404`: `not the owner / no such result → same 404 RESULT_NOT_FOUND, no row`
-- `POST /share — AC5 claimed guest result`: `the owner shares with the session after claim; an existing link still works`
-- `share_link migration — AC6`: `has id/result_id/token/created_at with UNIQUE and FK RESTRICT; the new migration creates only share_link`
-- `dependency rules — AC7`: (ก) `sharing/acl -> assessment/public is allowed`, (ข) `sharing/acl -> assessment/services is caught`, (ค) `sharing/controllers -> assessment internals is caught`
-- `POST /share — AC8 response shape`: `the body has only shareToken (no user_id, no guest_token)`
-- `POST /share — AC9 bad input`: `resultId missing / not a UUID → 400 INVALID_RESULT_ID; no proof → 400 AUTH_REQUIRED; no row`
-- `assessment public — AC10`: ฟังก์ชัน (1) เจ้าของได้ผล ไม่ใช่เจ้าของหรือไม่มีผลได้ error ตัวเดียวกัน, ฟังก์ชัน (3) guest token มาก่อน session
-- `GET /results/:resultId` เทสเดิมทั้งหมดยังเขียว (ถ้าสกัดฟังก์ชัน (3) ไปใช้ร่วม)
-- `POST /share — OpenAPI`: `is documented`
+- `server/src/share-create.test.ts`: เทส HTTP ของ AC1-5, AC8, AC9 และ OpenAPI
+  - อยู่นอก `src/sharing/` เพราะต้องใช้ identity (fake-google) ในการ sign in และกฎ `sharing-not-to-identity` จับไฟล์เทสด้วย
+- `server/src/sharing/repositories/schema.test.ts`: AC6
+- `server/src/sharing/schema/errors.test.ts`: AC9 (literal)
+- `server/src/assessment/public/public.test.ts`: AC10
+- `server/src/dependency-rules.test.ts`: ย้ายไป S0
+
+## ไฟล์ของ S1 (ไม่รวม `.dependency-cruiser.cjs` และ `dependency-rules.test.ts` ซึ่งเป็นของ S0)
+- สร้างใหม่:
+  - `server/src/sharing/repositories/schema.ts`
+  - repository, service และ controller ของ `POST /share` ใน `server/src/sharing/`
+- แก้ stub ให้เป็นของจริง:
+  - `server/src/sharing/schema/errors.ts`
+  - `server/src/assessment/public/index.ts`
+- แก้:
+  - `server/drizzle.config.ts`
+  - `server/src/app.ts`
+  - `server/src/db/testing/test-database.ts` (`clearTestData` ลบ `share_link` ก่อน `test_result`)
+- generate: `server/drizzle/0008_*.sql` + `server/drizzle/meta/` (ต้องได้รับอนุญาตให้รัน drizzle generate ก่อน)
+- เทส RED (เขียนแล้ว):
+  - `server/src/share-create.test.ts`
+  - `server/src/sharing/repositories/schema.test.ts`
+  - `server/src/sharing/schema/errors.test.ts`
+  - `server/src/assessment/public/public.test.ts`
 
 ## นอกขอบเขต
 - GET /share/:shareToken (S2) และ compare (S3)
@@ -147,33 +186,22 @@
 - `shareUrl` ใน response
 - ลบหรือเพิกถอนลิงก์ และวันหมดอายุของลิงก์
 - งาน Frontend
+- `server/src/db/generate-erd.ts`: เพิ่ม `share_link` ใน ERD เป็นงานตอนปิด Epic ไม่ทำในใบนี้
+- สกัดฟังก์ชันอ่านตัวตนผู้ถามให้ `get-result` controller ใช้ร่วม: เสนอได้ แต่ไม่แก้ของเดิมในใบนี้
 
-## ให้ยืนยันกับโค้ดจริงตอน RED
-- **ชื่อฟังก์ชัน (1)-(3) ใน public/:** ให้เสนอตอน RED
-- **วิธีห่อ `createOptionalAuth`** (`server/src/identity/middleware/optional-auth.ts:26-32`) ให้ Sharing ใช้ได้:
-  - route factory ของ Sharing ต้องรับ `auth?: Auth` และใช้ `OptionalAuthEnv` / `OPTIONAL_SESSION_SECURITY`
-  - สามตัวนี้อยู่ใน `src/identity/` และ depcruise นับ `import type` ด้วย (`.dependency-cruiser.cjs:58-59`)
-  - ต้องดูว่า re-export ผ่าน public/ ได้หรือไม่
-- **การ re-export body/hook/schema ผ่าน public/:**
-  - `RESULT_NOT_FOUND_BODY`, `AUTH_REQUIRED_BODY`, `INVALID_RESULT_ID_BODY`, `resultRequestHook` อยู่ใน `assessment/controllers/result-errors.ts`
-  - schema `ResultNotFoundResponse`, `InvalidGetResultRequestResponse`, `GetResultHeaders` อยู่ใน `assessment/schema/get-result.schema.ts`
-  - Sharing ใช้ของเดิมได้ก็ต่อเมื่อ re-export ผ่าน public/ (ข้อตัดสินใจ 11) แต่ข้อตัดสินใจ 12 ระบุไว้แค่ฟังก์ชัน 3 ตัวกับ `testResult`
-- **`resultRequestHook` กับ body:** hook map ทุก target ที่ไม่ใช่ `header` เป็น `INVALID_RESULT_ID` (`result-errors.ts:28-29`) ต้องยืนยันว่าครอบ target `json` ของ body ได้ตรง
-  - body ที่ไม่ใช่ JSON: Hono throw `HTTPException` 400 ก่อนถึง hook (ดู `submit-test.controllers.ts:64-69`) ผลยังไม่ได้ระบุ
-- **ลำดับ 400:** เมื่อ `resultId` ผิดและไม่มี proof พร้อมกัน ใน `GET /results/:resultId` validation (`INVALID_RESULT_ID`) มาก่อนการเช็ก proof ใน handler ต้องยืนยันว่าเป็นแบบเดียวกัน
-- **canary เดิมขัดกับกฎใหม่:**
-  - control `"sharing/acl -> assessment"` (`server/src/dependency-rules.test.ts:70`) ยืนยันว่า `sharing/acl` → `assessment/services/target.ts` ต้องผ่าน แต่ตามกฎใหม่ทางนี้ถูกจับ จึงต้องย้ายไปเป็นกรณี (ข)
-  - control `"sharing -> assessment/public"` (`:71-74`) ยังผ่านตามกฎใหม่
-  - comment ของกฎ (`.dependency-cruiser.cjs:8`, `:23-25`) ยังพูดถึง `acl/`
-- **AC3:** อ่านพฤติกรรม `ON CONFLICT DO NOTHING` / `DO UPDATE ... RETURNING` ของ Postgres และ Drizzle ก่อนล็อกเทส
-  - เมื่อชนกัน `DO NOTHING` ไม่คืนแถว
-  - ต้องดูว่าแยก `201` กับ `200` และอ่าน token เดิมกลับได้อย่างไรโดยไม่เช็กก่อน
-- **AC6:** ยืนยันว่า drizzle-kit ไม่สร้าง `test_result` ซ้ำเมื่อสคีมาของ Sharing import `testResult` ผ่าน public/ (`drizzle.config.ts:5` อ่านไฟล์สคีมาตามรายการ)
-- **AC10 ฟังก์ชัน (2) ยังไม่มีผู้ใช้ในใบนี้:** มีผู้ใช้ใน S2 เท่านั้น ส่วนหลักเดิม "export เฉพาะที่ใช้ในใบนี้" ใช้กับของอื่นใน public/
+## ให้ยืนยันกับโค้ดจริงตอน RED/GREEN
+- **ชื่อที่เสนอใน public/** (ให้ผู้ใช้ยืนยัน): `findOwnedResult`, `createViewerReader`, `testResult`
+- **ค่า security ใน OpenAPI ของ `/share`** (`OPTIONAL_SESSION_SECURITY` อยู่ใน identity): ทางที่เสนอระบุไว้ในรายงาน RED ต้องยืนยันก่อน GREEN
+- **รูป body เมื่อ body ไม่ใช่ JSON:** อาจปล่อยให้ `globalErrorHandler` คืน `err.getResponse()` ของ Hono (`server/src/errors.ts:51`) หรือแปลงเป็น JSON แบบ submit ยังไม่ได้ตัดสิน
+- **`Content-Type` ที่ไม่ใช่ JSON:** `@hono/zod-openapi` 1.6.3 ตอบ `415` (`node_modules/@hono/zod-openapi/dist/index.cjs:119-126`) ซึ่งไม่อยู่ใน AC
+- **ลำดับ validation:** zod-openapi ตรวจ query → param → header → body (`index.cjs:96-111`, `:127-138`)
+  - ของ S1 คือ header ก่อน body ดังนั้น `X-Guest-Token` ว่างร่วมกับ `resultId` ผิด จะได้ `AUTH_REQUIRED`
+  - ส่วน GET /results ตรวจ param ก่อน header จึงได้ `INVALID_RESULT_ID` (`error-responses.test.ts:126-131`)
+  - AC ไม่ได้ระบุกรณีผสมนี้
 
 ## เกณฑ์เสร็จ
 - `cd server && bun run verify` เขียว (check → typecheck → lint:deps → test)
-- เทส RED ข้างบนทั้งหมดเขียว
+- เทส RED ข้างบนทั้งหมดเขียว และเทสเดิมทั้งหมดยังเขียว
 - migration ใหม่อยู่ใน `server/drizzle/` และ `global-setup.ts` migrate ฐาน test ได้
 
 ## โน้ต

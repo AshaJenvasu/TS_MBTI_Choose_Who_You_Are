@@ -5,7 +5,7 @@
 // (src/app.ts, src/dev.ts, src/errors.ts, src/db/**) is exempt and may be imported by anyone.
 //
 //   Identity  (upstream)  ──supplies──▶  Assessment (downstream)   assessment → identity: allowed
-//   Assessment            ──ACL only──▶  Sharing                   sharing → assessment: only via ACL
+//   Assessment            ──ACL only──▶  Sharing                   sharing → assessment: only via src/assessment/public/
 //   Identity  ✕  Sharing  (no relationship)
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -19,12 +19,12 @@ module.exports = {
       to: { path: "^src/assessment/" },
     },
     {
-      name: "sharing-to-assessment-only-via-acl",
+      name: "sharing-to-assessment-only-via-public",
       comment:
-        "Sharing may reach Assessment only through an ACL: its own src/sharing/acl/** module, " +
-        "or Assessment's published src/assessment/public/** API. No direct imports of Assessment internals.",
+        "Sharing may reach Assessment only through Assessment's published API, src/assessment/public/**. " +
+        "Applies to every file in src/sharing/ (acl/ included). No direct imports of Assessment internals.",
       severity: "error",
-      from: { path: "^src/sharing/", pathNot: "^src/sharing/acl/" },
+      from: { path: "^src/sharing/" },
       to: { path: "^src/assessment/", pathNot: "^src/assessment/public/" },
     },
     {

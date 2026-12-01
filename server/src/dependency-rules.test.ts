@@ -15,7 +15,7 @@ const DEPCRUISE = join(SERVER_DIR, "node_modules/dependency-cruiser/bin/dependen
 
 type RuleName =
   | "identity-not-to-assessment"
-  | "sharing-to-assessment-only-via-acl"
+  | "sharing-to-assessment-only-via-public"
   | "identity-not-to-sharing"
   | "sharing-not-to-identity"
   | "assessment-not-to-sharing";
@@ -33,7 +33,7 @@ const TARGET_BODY = "export const x = 1;\nexport type X = { n: number };\n";
 /** Each rule: the folder the violating file lives in, and what it imports. */
 const RULES: Record<RuleName, { fromDir: string; to: string }> = {
   "identity-not-to-assessment": { fromDir: "src/identity", to: TARGET.assessment },
-  "sharing-to-assessment-only-via-acl": { fromDir: "src/sharing", to: TARGET.assessment },
+  "sharing-to-assessment-only-via-public": { fromDir: "src/sharing", to: TARGET.assessment },
   "identity-not-to-sharing": { fromDir: "src/identity", to: TARGET.sharing },
   "sharing-not-to-identity": { fromDir: "src/sharing", to: TARGET.identity },
   "assessment-not-to-sharing": { fromDir: "src/assessment", to: TARGET.sharing },
@@ -65,9 +65,28 @@ function specifier(fromFile: string, toFile: string) {
 const violatingFile = (rule: RuleName, form: Form) =>
   `${RULES[rule].fromDir}/${rule}__${form}${form === "test-file" ? ".test.ts" : ".ts"}`;
 
+// S1 AC7: acl/ is no exception any more. Every sharing file, wherever it lives, reaches
+// Assessment only through src/assessment/public/.
+const SHARING_EXTRA_VIOLATIONS = {
+  // (ข) the old "sharing/acl -> assessment" control, now a violation.
+  "sharing/acl -> assessment/services": {
+    file: "src/sharing/acl/adapter.ts",
+    to: TARGET.assessment,
+  },
+  // (ค)
+  "sharing/controllers -> assessment internals": {
+    file: "src/sharing/controllers/uses-internal.ts",
+    to: TARGET.assessment,
+  },
+} as const;
+
 // Allowed by the Context Map: must never be reported.
 const CONTROLS = {
-  "sharing/acl -> assessment": { file: "src/sharing/acl/adapter.ts", to: TARGET.assessment },
+  // (ก)
+  "sharing/acl -> assessment/public": {
+    file: "src/sharing/acl/uses-public.ts",
+    to: TARGET.assessmentPublic,
+  },
   "sharing -> assessment/public": {
     file: "src/sharing/uses-public.ts",
     to: TARGET.assessmentPublic,
@@ -100,6 +119,9 @@ function violatingFiles(): Record<string, string> {
       const file = violatingFile(rule, form);
       files[file] = FORMS[form](specifier(file, RULES[rule].to));
     }
+  }
+  for (const v of Object.values(SHARING_EXTRA_VIOLATIONS)) {
+    files[v.file] = FORMS.value(specifier(v.file, v.to));
   }
   return files;
 }
@@ -169,6 +191,15 @@ describe("dependency rules — every import form is caught, per rule", () => {
   it.each(cases)("%s × %s → reported as that rule only", (rule, form) => {
     expect(rulesFiredFrom(violating.json, violatingFile(rule, form))).toEqual([rule]);
   });
+
+  it.each(Object.entries(SHARING_EXTRA_VIOLATIONS))(
+    "%s → reported as sharing-to-assessment-only-via-public only",
+    (_name, v) => {
+      expect(rulesFiredFrom(violating.json, v.file)).toEqual([
+        "sharing-to-assessment-only-via-public",
+      ]);
+    },
+  );
 
   it("every violation is severity error", () => {
     for (const v of violating.json.summary.violations) expect(v.rule.severity).toBe("error");
