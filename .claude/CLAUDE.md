@@ -12,9 +12,12 @@ BOUNDED CONTEXTS:
 - Character = ข้อมูลภาพ/ชื่อตัวละคร (16 ตัว, 1 ต่อ MBTI type)
 - MbtiTypeInfo = ความหมาย/ของแต่ละ type (แยกจาก Character)
 - Claim = การผูกผล guest เข้ากับบัญชีที่สมัคร/login
-- ShareLink = ลิงก์สาธารณะสำหรับแชร์ผล
-  LATEST EVENT FLOW: User → ClaimResult (POST /results/:resultId/claim, requireAuth, X-Guest-Token) → SessionValidated → atomic UPDATE (user_id = me, guest_token = NULL WHERE user_id IS NULL AND guest_token = token) → ResultClaimed (200 short item; then in GET /results) | already mine → 200 same result (idempotent) | someone else's / wrong token / no such id → NotFound (404) | no session → Unauthorized (401)
-  CURRENT FEATURE: Epic 3 ปิดแล้ว — C1 (History: pagination ของ GET /results + index), H3 (แยก test DB `mbti_test` + guard), H4 (รวม error body 4xx ด้วย errorBody + hook ร่วม), H5 (Biome format + lint + `bun run verify`) commit ครบทั้งหมด · ถัดไป (ยังไม่ตัดสินใจลำดับ): Epic 3.5 CACHE-1 (ticket ยังไม่เขียน), 3.6 CI-1, แล้ว Epic 4 Sharing (backend)
+- ShareLink = ลิงก์สาธารณะสำหรับแชร์ผล (1 ผล = 1 ลิงก์, ตาราง share_link)
+- shareToken = token สาธารณะของ ShareLink (UUID จาก crypto.randomUUID()) ที่ใช้เปิดผลที่แชร์
+- SharedResultView = มุมมองผลที่แชร์ แบบ Anonymous เสมอ (mbtiType, character, house, goldenPair) ไม่มีชื่อ/ข้อมูลส่วนตัว/id ภายใน
+- CompatibilityLabel = ป้ายความเข้ากันของ 2 type: SAME_TYPE / GOLDEN_PAIR / COMPATIBLE / CHALLENGING / NEUTRAL (ตัดสินตามลำดับนี้ โดย COMPATIBLE/CHALLENGING มาจากตาราง mbti_type_compatibility)
+  LATEST EVENT FLOW: เจ้าของผล → ShareResultLink → ShareLinkGenerated; Visitor → ViewSharedResult → SharedResultViewed; Visitor (มีผลของตัวเอง) → CompareWithSharedResult → CompatibilityCalculated
+  CURRENT FEATURE: Epic 4 Sharing & Compare (tickets S1 POST /share, S2 GET /share/:shareToken, S3 GET /share/:shareToken/compare)
 
 ## Working style
 
