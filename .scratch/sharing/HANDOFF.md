@@ -5,8 +5,9 @@
 ### สถานะ
 - Tickets: `.scratch/sharing/issues/00`–`03`
   - S0 `00-sharing-boundary-rule.md`: เสร็จ ผู้ใช้ commit แล้ว
-  - S1 `01-share-create-endpoint.md`: GREEN เสร็จ **ยังไม่ commit** (ผู้ใช้ commit เอง)
-  - S2 `02-share-view-endpoint.md` และ S3 `03-share-compare-endpoint.md`: ยังไม่เริ่ม
+  - S1 `01-share-create-endpoint.md`: เสร็จ ผู้ใช้ commit แล้ว (`8019041`)
+  - S2 `02-share-view-endpoint.md`: GREEN เสร็จ **ยังไม่ commit** (ดูหัวข้อ S2 ข้างล่าง)
+  - S3 `03-share-compare-endpoint.md`: ยังไม่เริ่ม
 - `cd server && bun run verify` เขียว: check, typecheck, lint:deps (101 modules, 306 dependencies) และ test 22 ไฟล์ 410 เทส
 
 ### S0 (กฎ dependency-cruiser)
@@ -65,10 +66,41 @@
 - `server/src/error-responses.test.ts`: เพิ่ม 12 เคสของ `POST /share` (INVALID_RESULT_ID ×3, JSON เสีย ×2, AUTH_REQUIRED ×4, RESULT_NOT_FOUND ×3) เพิ่มบรรทัดล้วน ไม่แก้เคสเดิม (`git diff --numstat` = 99 0)
 - `bun run verify` เขียว: lint:deps 102 modules / 312 dependencies และเทส 23 ไฟล์ 423 เทส
 
+### S2 GET /share/:shareToken (RED → GREEN 2026-12-01, ยังไม่ commit)
+- ตัดสินแล้ว:
+  - กันเรียกข้าม share token ด้วยชื่อ + branded type `ShareVerifiedResultId` (cast ได้ที่เดียวคือ `findResultIdByToken`)
+  - กฎ depcruise ไว้พิจารณาตอน S3
+  - ตัดเทส spy (`vi.mock`)
+  - เพิ่ม AC6 (ลิงก์ยังใช้ได้หลัง claim)
+- ไฟล์ใหม่:
+  - `server/src/assessment/repositories/shared-result.repository.ts`: `findSharedResultById` (query เดียว 6 คอลัมน์)
+  - `server/src/sharing/acl/shared-result-view.ts`: `toSharedResultView` (allowlist)
+  - `server/src/sharing/services/view-share.services.ts`: `viewShare`, `ShareNotFoundError` (id ได้แต่โหลดไม่เจอ → 500)
+  - `server/src/sharing/schema/view-share.schema.ts`: `ViewShareParams`, `SharedResultViewResponse`
+  - `server/src/sharing/controllers/view-share.controllers.ts`: `createShareViewRoutes(db)` (public, `TODO(security-debt)` SD-1)
+- ไฟล์ที่แก้:
+  - `server/src/assessment/public/index.ts`: `ShareVerifiedResultId`, `SharedResultData`, `findResultAfterShareTokenCheck`
+  - `server/src/sharing/repositories/share-link.repository.ts`: เพิ่ม `findResultIdByToken`
+  - `server/src/sharing/schema/errors.ts`: เพิ่ม `InvalidShareTokenResponse`, `ShareNotFoundResponse`
+  - `server/src/app.ts`: ลงทะเบียนนอก `if (auth)`
+- เทส:
+  - `server/src/share-view.test.ts`: AC1 ×2, AC2, AC4 ×2, AC6, OpenAPI
+  - `server/src/sharing/acl/shared-result-view.test.ts`: AC3 ×3
+  - `server/src/assessment/public/public.test.ts`: export + 2 เทสของฟังก์ชันใหม่ ใช้ helper `asShareVerified` ตัวเดียว
+  - `server/src/error-responses.test.ts`: describe ใหม่ 4 เคส
+- Mutation (ย้อนกลับครบ sha256 ตรง และ `git grep --untracked MUTATION` ไม่เจอ):
+  1. ACL `{ ...source }`: แดง 2 ข้อ (sentinel และ object ใหม่)
+  2. repository select `createdAt` เกิน: แดงแค่ public.test (5 keys) ส่วนเทส endpoint เขียวทั้งหมด แปลว่า ACL กรองได้อิสระจากชั้น repository
+  3. `findResultIdByToken` ไม่เทียบ token: แดงที่เทส 404 ใน share-view (ได้ 200) ส่วนเคส 404 ใน H4 net ยังเขียว เพราะไฟล์นั้นไม่มีแถว `share_link`
+- `bun run verify` เขียว: lint:deps 109 modules / 340 dependencies และเทส 25 ไฟล์ 439 เทส
+
 ### ขั้นต่อไป
-- ผู้ใช้ commit S1
-- S2 GET /share/:shareToken: เขียน RED ก่อน (ticket 02)
+- ผู้ใช้ commit S2
+- S3 GET /share/:shareToken/compare: เขียน RED ก่อน (ticket 03) และพิจารณากฎ depcruise สำหรับ `findResultAfterShareTokenCheck` (ผู้เรียกที่สอง)
 - ประเด็นค้าง:
-  - `error-responses.test.ts` (H4 net) ยังไม่มีเคสของ `/share`
   - ADR-001 ยังเรียกความสัมพันธ์นี้ว่า ACL
   - `generate-erd.ts` ทำตอนปิด Epic
+  - ~~S2 join `character` ด้วย `mbti_type`~~ แก้แล้ว (S2 แก้เล็ก 2026-12-01): `shared-result.repository.ts` join `character.id = test_result.matched_character_id` เหมือน GET /results
+    - RED: ผล ENFP ที่ `matched_character_id` ชี้ไปตัวละครของ ISTJ (ไม่ติด FK/constraint) หน้า share แสดง "Type ENFP Placeholder" แทน "Type ISTJ Placeholder"
+    - GREEN แล้ว SQL ยังเป็น 1 query 6 คอลัมน์
+    - mutation (join กลับเป็น `mbti_type`) ทำให้เทสใหม่แดง ย้อนกลับแล้ว sha256 ตรง และ `git grep --untracked MUTATION` ไม่เจอ

@@ -3,6 +3,7 @@
 import type { Db } from "../../db/client";
 import type { Auth } from "../../identity/auth";
 import { findResultOwnerById } from "../repositories/result-owner.repository";
+import { findSharedResultById } from "../repositories/shared-result.repository";
 import { isOwner, type ResultViewer } from "../services/get-result.services";
 
 /** For Sharing's FK (share_link.result_id) only. Sharing never queries test_result itself. */
@@ -20,6 +21,33 @@ export async function findOwnedResult(
   const row = await findResultOwnerById(db, resultId);
   if (!row || !isOwner(row, viewer)) return undefined;
   return { id: row.id };
+}
+
+/** What a shared link may show about a result (S2): no owner, no id, no scores, no dates. */
+export type SharedResultData = {
+  mbtiType: string;
+  character: { name: string; imageUrl: string; description: string };
+  house: string;
+  goldenPair: string;
+};
+
+/**
+ * A result id that came from a share_link row found by its token. Minted in one place only
+ * (Sharing's findResultIdByToken), so the no-owner-check load below cannot be called with an
+ * id that was not proven by a share token. Type only: nothing at runtime.
+ */
+export type ShareVerifiedResultId = string & { readonly __brand: "ShareVerifiedResultId" };
+
+/**
+ * The result for a shared link, WITHOUT an owner check: call it only after the share token was
+ * resolved (the ShareVerifiedResultId parameter enforces that). View fields only, one query;
+ * no getResult, no cache. undefined if no such result.
+ */
+export async function findResultAfterShareTokenCheck(
+  db: Db,
+  resultId: ShareVerifiedResultId,
+): Promise<SharedResultData | undefined> {
+  return findSharedResultById(db, resultId);
 }
 
 /**

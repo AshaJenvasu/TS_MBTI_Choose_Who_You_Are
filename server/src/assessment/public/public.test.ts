@@ -14,7 +14,15 @@ import {
   TEST_AUTH_CONFIG,
 } from "../../identity/testing/fake-google";
 import * as publicApi from "./index";
-import { createViewerReader, findOwnedResult } from "./index";
+import {
+  createViewerReader,
+  findOwnedResult,
+  findResultAfterShareTokenCheck,
+  type ShareVerifiedResultId,
+} from "./index";
+
+/** The only cast in this file: a test stands in for share_link lookup (findResultIdByToken). */
+const asShareVerified = (resultId: string) => resultId as ShareVerifiedResultId;
 
 // S1 AC10: Assessment's published API for Sharing (src/assessment/public/).
 // Test Postgres (a *_test database): created, migrated and seeded by src/db/testing/global-setup.ts.
@@ -63,11 +71,12 @@ async function insertResult(userId: string | null) {
   return rows[0]!;
 }
 
-describe("assessment public — AC10 exports exactly what S1 needs", () => {
-  it("findOwnedResult, createViewerReader, testResult (for the FK only) and nothing else", () => {
+describe("assessment public — S1 AC10 + S2 exports exactly what Sharing needs", () => {
+  it("findOwnedResult, createViewerReader, testResult (FK only), findResultAfterShareTokenCheck (S2), nothing else", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
       "createViewerReader",
       "findOwnedResult",
+      "findResultAfterShareTokenCheck",
       "testResult",
     ]);
   });
@@ -124,5 +133,38 @@ describe("assessment public — AC10 createViewerReader (same logic as GET /resu
     forged.set("better-auth.session_token", "not-a-real-token.not-a-real-signature");
     expect(await read({ guestToken: undefined, headers: headersOf() })).toBeNull();
     expect(await read({ guestToken: undefined, headers: headersOf(forged) })).toBeNull();
+  });
+});
+
+describe("assessment public — S2 findResultAfterShareTokenCheck (no owner check, view fields only)", () => {
+  it("returns exactly mbtiType, character { name, imageUrl, description }, house, goldenPair", async () => {
+    const alice = await signInAs(ALICE);
+    const mine = await insertResult(alice.userId);
+
+    const found = await findResultAfterShareTokenCheck(db, asShareVerified(mine.id));
+
+    expect(found).toEqual({
+      mbtiType: "ENFP",
+      character: {
+        name: "Type ENFP Placeholder",
+        imageUrl: "/placeholder/enfp.png",
+        description: "Type ENFP Placeholder description",
+      },
+      house: "House ENFP Placeholder",
+      goldenPair: "INFJ",
+    });
+    // Nothing about the owner, the row id, the scores or the date, even before the ACL.
+    expect(Object.keys(found ?? {}).sort()).toEqual([
+      "character",
+      "goldenPair",
+      "house",
+      "mbtiType",
+    ]);
+  });
+
+  it("no such result → undefined", async () => {
+    expect(
+      await findResultAfterShareTokenCheck(db, asShareVerified(crypto.randomUUID())),
+    ).toBeUndefined();
   });
 });

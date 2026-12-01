@@ -10,6 +10,7 @@ import { globalErrorHandler } from "./errors";
 import type { Auth } from "./identity/auth";
 import { createMeRoutes } from "./identity/controllers/me.controllers";
 import { createShareRoutes } from "./sharing/controllers/create-share.controllers";
+import { createShareViewRoutes } from "./sharing/controllers/view-share.controllers";
 
 export const OPENAPI_CONFIG = {
   openapi: "3.0.0",
@@ -32,5 +33,7 @@ export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
   app.route("/", createGetResultRoutes(db, auth, cache));
   // Sharing gets "who is asking" injected (it never imports identity), like the CachePort above.
   app.route("/", createShareRoutes(db, createViewerReader(auth)));
+  // Public: a share link opens for anyone with the token, no session involved.
+  app.route("/", createShareViewRoutes(db));
   return app;
 }

@@ -28,6 +28,24 @@ export const InvalidShareRequestResponse = z
   })
   .openapi("InvalidShareRequestResponse");
 
+export const InvalidShareTokenResponse = z
+  .object({
+    error: z.object({
+      code: z.literal("INVALID_SHARE_TOKEN"),
+      message: z.string(),
+    }),
+  })
+  .openapi("InvalidShareTokenResponse");
+
+export const ShareNotFoundResponse = z
+  .object({
+    error: z.object({
+      code: z.literal("SHARE_NOT_FOUND"),
+      message: z.string(),
+    }),
+  })
+  .openapi("ShareNotFoundResponse");
+
 export const ShareResultNotFoundResponse = z
   .object({
     error: z.object({

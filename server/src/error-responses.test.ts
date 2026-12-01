@@ -451,3 +451,52 @@ describe("H4 AC6 — a 400 INVALID_ANSWERS never echoes the input", () => {
     expect(text).not.toContain(MARKER);
   });
 });
+
+// GET /share/:shareToken (S2, public). Separate from exactCases on purpose: the body is read
+// as text first, so a non-JSON answer fails on toEqual instead of a JSON parse error.
+const SHARE_NOT_FOUND = { error: { code: "SHARE_NOT_FOUND", message: "Share link not found" } };
+const INVALID_SHARE_TOKEN = {
+  error: { code: "INVALID_SHARE_TOKEN", message: "shareToken must be a valid UUID" },
+};
+
+describe("H4 regression net — GET /share/:shareToken (exact status and body)", () => {
+  const cases: ExactCase[] = [
+    [
+      "GET share: shareToken not a UUID",
+      () => [{ path: "/share/not-a-uuid" }],
+      400,
+      INVALID_SHARE_TOKEN,
+    ],
+    [
+      "GET share: shareToken not a UUID, with a guest token and a session (ignored)",
+      () => [{ path: "/share/not-a-uuid", headers: { "X-Guest-Token": guest.token } }, alice],
+      400,
+      INVALID_SHARE_TOKEN,
+    ],
+    [
+      "GET share: well-formed token that is no link",
+      () => [{ path: `/share/${nowhere}` }],
+      404,
+      SHARE_NOT_FOUND,
+    ],
+    [
+      "GET share: a result id is not a share token",
+      () => [{ path: `/share/${guest.id}` }],
+      404,
+      SHARE_NOT_FOUND,
+    ],
+  ];
+
+  it.each(cases)("%s", async (_name, build, status, body) => {
+    const [req, jar] = build();
+    const res = await send(req, jar);
+    const text = await res.text();
+    let parsed: unknown = text;
+    try {
+      parsed = JSON.parse(text);
+    } catch {}
+
+    expect(res.status).toBe(status);
+    expect(parsed).toEqual(body);
+  });
+});
