@@ -46,6 +46,24 @@ export const ShareNotFoundResponse = z
   })
   .openapi("ShareNotFoundResponse");
 
+export const InvalidCompareRequestResponse = z
+  .object({
+    error: z.object({
+      code: z.enum(["INVALID_RESULT_ID", "INVALID_SHARE_TOKEN", "AUTH_REQUIRED"]),
+      message: z.string(),
+    }),
+  })
+  .openapi("InvalidCompareRequestResponse");
+
+export const CompareNotFoundResponse = z
+  .object({
+    error: z.object({
+      code: z.enum(["SHARE_NOT_FOUND", "RESULT_NOT_FOUND"]),
+      message: z.string(),
+    }),
+  })
+  .openapi("CompareNotFoundResponse");
+
 export const ShareResultNotFoundResponse = z
   .object({
     error: z.object({

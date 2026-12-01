@@ -18,6 +18,7 @@ import {
   createViewerReader,
   findOwnedResult,
   findResultAfterShareTokenCheck,
+  findTypePairFacts,
   type ShareVerifiedResultId,
 } from "./index";
 
@@ -71,27 +72,32 @@ async function insertResult(userId: string | null) {
   return rows[0]!;
 }
 
-describe("assessment public — S1 AC10 + S2 exports exactly what Sharing needs", () => {
-  it("findOwnedResult, createViewerReader, testResult (FK only), findResultAfterShareTokenCheck (S2), nothing else", () => {
+describe("assessment public — S1 AC10 + S2 + S3 exports exactly what Sharing needs", () => {
+  it("findOwnedResult, createViewerReader, testResult (FK only), findResultAfterShareTokenCheck (S2), findTypePairFacts (S3), nothing else", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
       "createViewerReader",
       "findOwnedResult",
       "findResultAfterShareTokenCheck",
+      "findTypePairFacts",
       "testResult",
     ]);
   });
 });
 
 describe("assessment public — AC10 findOwnedResult (wraps isOwner)", () => {
-  it("returns { id } to the owner: guest token or user", async () => {
+  it("returns { id, mbtiType } to the owner: guest token or user (S3 needs myType)", async () => {
     const alice = await signInAs(ALICE);
     const guest = await insertResult(null);
     const mine = await insertResult(alice.userId);
 
     expect(await findOwnedResult(db, guest.id, { guestToken: guest.guest_token! })).toEqual({
       id: guest.id,
+      mbtiType: "ENFP",
     });
-    expect(await findOwnedResult(db, mine.id, { userId: alice.userId })).toEqual({ id: mine.id });
+    expect(await findOwnedResult(db, mine.id, { userId: alice.userId })).toEqual({
+      id: mine.id,
+      mbtiType: "ENFP",
+    });
   });
 
   it("not the owner / no such result → undefined (no way to tell them apart)", async () => {
@@ -166,5 +172,22 @@ describe("assessment public — S2 findResultAfterShareTokenCheck (no owner chec
     expect(
       await findResultAfterShareTokenCheck(db, asShareVerified(crypto.randomUUID())),
     ).toBeUndefined();
+  });
+});
+
+describe("assessment public — S3 findTypePairFacts (reference data of the test database)", () => {
+  it.each([
+    ["golden pair, no table row", "ENFP", "INFJ", { goldenPair: "INFJ", kind: null }],
+    ["compatible row", "ENFP", "INFP", { goldenPair: "INFJ", kind: "compatible" }],
+    ["challenging row", "ENFP", "ISTJ", { goldenPair: "INFJ", kind: "challenging" }],
+    ["no row (neutral)", "ENFP", "ENTP", { goldenPair: "INFJ", kind: null }],
+    ["same type, no row", "ENFP", "ENFP", { goldenPair: "INFJ", kind: null }],
+    ["the other direction", "ISTJ", "ENFP", { goldenPair: "ESTP", kind: "challenging" }],
+  ])("%s: (%s, %s)", async (_name, myType, theirType, expected) => {
+    expect(await findTypePairFacts(db, myType, theirType)).toEqual(expected);
+  });
+
+  it("unknown type → undefined", async () => {
+    expect(await findTypePairFacts(db, "XXXX", "ENFP")).toBeUndefined();
   });
 });

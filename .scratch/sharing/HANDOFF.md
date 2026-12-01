@@ -6,8 +6,8 @@
 - Tickets: `.scratch/sharing/issues/00`–`03`
   - S0 `00-sharing-boundary-rule.md`: เสร็จ ผู้ใช้ commit แล้ว
   - S1 `01-share-create-endpoint.md`: เสร็จ ผู้ใช้ commit แล้ว (`8019041`)
-  - S2 `02-share-view-endpoint.md`: GREEN เสร็จ **ยังไม่ commit** (ดูหัวข้อ S2 ข้างล่าง)
-  - S3 `03-share-compare-endpoint.md`: ยังไม่เริ่ม
+  - S2 `02-share-view-endpoint.md`: เสร็จ ผู้ใช้ commit แล้ว (`99ea35f`)
+  - S3 `03-share-compare-endpoint.md`: GREEN เสร็จ **ยังไม่ commit** (ดูหัวข้อ S3 ข้างล่าง)
 - `cd server && bun run verify` เขียว: check, typecheck, lint:deps (101 modules, 306 dependencies) และ test 22 ไฟล์ 410 เทส
 
 ### S0 (กฎ dependency-cruiser)
@@ -94,9 +94,48 @@
   3. `findResultIdByToken` ไม่เทียบ token: แดงที่เทส 404 ใน share-view (ได้ 200) ส่วนเคส 404 ใน H4 net ยังเขียว เพราะไฟล์นั้นไม่มีแถว `share_link`
 - `bun run verify` เขียว: lint:deps 109 modules / 340 dependencies และเทส 25 ไฟล์ 439 เทส
 
+### S3 GET /share/:shareToken/compare (RED → GREEN 2026-12-01, ยังไม่ commit)
+- ตัดสินแล้ว:
+  - ลำดับตรวจตามเฟรมเวิร์ก (query → param → header แล้วจึงเข้า handler: proof → token → เจ้าของ) ถ้า `myResultId` และ `shareToken` ผิดทั้งคู่ได้ `INVALID_RESULT_ID`
+  - ใช้ `findResultAfterShareTokenCheck` เดิมเอา `mbtiType` ของอีกฝั่ง
+  - `findOwnedResult` คืน `{ id, mbtiType }`
+  - ไม่ทำกฎ depcruise แต่มีเทสล็อกจุด cast แทน
+- ไฟล์ใหม่:
+  - `server/src/assessment/repositories/type-pair-facts.repository.ts`: `findTypePairFactsByTypes` (1 query: `mbti_type_info` left join `mbti_type_compatibility`)
+  - `server/src/sharing/services/compare-share.services.ts`: `compareShare`, `CompareAuthRequiredError`
+  - `server/src/sharing/schema/compare-share.schema.ts`: params, query, headers และ response ที่ `label` เป็น enum
+  - `server/src/sharing/controllers/compare-share.controllers.ts`: `createShareCompareRoutes(db, readViewer)` + hook query/param/header + `TODO(security-debt)` SD-1
+  - `server/src/share-verified-cast.test.ts`: สแกน `src/` (ไม่นับเทส) ให้ cast เป็น `ShareVerifiedResultId` มีได้แค่ใน `sharing/repositories/share-link.repository.ts`
+- ไฟล์ที่แก้:
+  - `server/src/assessment/repositories/result-owner.repository.ts`: เพิ่ม `mbtiType`
+  - `server/src/assessment/public/index.ts`: `findOwnedResult` คืน `mbtiType` และ `findTypePairFacts` ตัวจริง
+  - `server/src/sharing/services/compatibility-label.ts`: ตัวจริง (pure) + `COMPATIBILITY_LABELS`
+  - `server/src/sharing/schema/errors.ts`: เพิ่ม `InvalidCompareRequestResponse` และ `CompareNotFoundResponse`
+  - `server/src/app.ts`
+- เทส (จากรอบ RED):
+  - `server/src/compatibility-label.test.ts`
+  - `server/src/share-compare.test.ts`
+  - `public.test.ts`: `findTypePairFacts` และ S1 คาดหวัง `{ id, mbtiType }`
+  - `error-responses.test.ts`: describe ใหม่ 13 เคส
+- Mutation (ย้อนกลับครบ sha256 ตรง และ `git grep --untracked MUTATION` ไม่เจอ):
+  1. GOLDEN_PAIR มาก่อน SAME_TYPE: แดง 1 ข้อ (เทสลำดับสังเคราะห์)
+  1b. ตารางมาก่อน GOLDEN_PAIR: แดง 1 ข้อ (เทสลำดับสังเคราะห์) ทั้ง 1 และ 1b ไม่มีผลกับเทส 256 คู่หรือ HTTP เพราะใน seed จริงไม่มี type ไหนเป็น golden pair ของตัวเอง และ golden pair ไม่อยู่ในตาราง
+  2. `findOwnedResult` ไม่เช็กเจ้าของ: แดง 4 ข้อ (API1 ของ compare, public.test และ H4 ทั้งกรณี guest token ผิดและผลของ Bob)
+  3. ใส่ `myResultId` ใน response: แดง 7 ข้อ แต่เทส AC8 แดงที่ `Object.keys` ก่อนถึงการค้นสตริง
+  4. เช็กเจ้าของก่อนหา token: แดง 1 ข้อ (AC11 "token before the owner check") H4 net ไม่มีเคสนี้
+  5. เพิ่ม cast ใน `view-share.services.ts`: เทสล็อกแดง ข้อความบอกชื่อไฟล์
+- `bun run verify` เขียว: lint:deps 117 modules / 377 dependencies และเทส 28 ไฟล์ 485 เทส
+
+### ความเสี่ยง: seed ของฐาน test
+- `seedReferenceData` (`server/src/assessment/repositories/seed-reference-data.ts:13-18`) ใช้ `onConflictDoNothing` จึงไม่อัปเดตแถวเดิม
+- ถ้าวันหน้าแก้ seed ให้ `kind` ของคู่เดิมเปลี่ยน (PK คือ `(type_code, other_type)`) หรือเปลี่ยน golden pair ฐาน `mbti_test` ที่มีอยู่แล้วจะยังเป็นค่าเก่า
+  - เทส pure (อ่าน `seed-data.ts`) จะเห็นค่าใหม่ ส่วนเทส integration หรือ HTTP จะเห็นค่าเก่า
+- วันนี้ (2026-12-01) ตรวจแล้วตรงกันทุกแถว (96/96 และ golden 16/16)
+- ถ้าแก้ seed ต้อง drop หรือ recreate ฐาน `mbti_test` เอง หรือทำเทสเทียบฐาน test กับ seed (ยังไม่มี)
+
 ### ขั้นต่อไป
-- ผู้ใช้ commit S2
-- S3 GET /share/:shareToken/compare: เขียน RED ก่อน (ticket 03) และพิจารณากฎ depcruise สำหรับ `findResultAfterShareTokenCheck` (ผู้เรียกที่สอง)
+- ผู้ใช้ commit S3
+- ปิด Epic 4: ดูรายการค้างในรายงานรอบ S3 GREEN (ADR, ERD/schema doc, หนี้ rate-limit, เทสที่ยังขาด)
 - ประเด็นค้าง:
   - ADR-001 ยังเรียกความสัมพันธ์นี้ว่า ACL
   - `generate-erd.ts` ทำตอนปิด Epic

@@ -500,3 +500,114 @@ describe("H4 regression net — GET /share/:shareToken (exact status and body)",
     expect(parsed).toEqual(body);
   });
 });
+
+// GET /share/:shareToken/compare (S3, optional session). Order of the checks is the framework's
+// (zod-openapi: query → param → header), then the handler (proof → token → owner). This describe
+// adds its own share link (beforeAll) so the RESULT_NOT_FOUND cases reach the owner check.
+describe("H4 regression net — GET /share/:shareToken/compare (exact status and body)", () => {
+  let linkToken: string;
+  beforeAll(async () => {
+    linkToken = crypto.randomUUID();
+    await pool.query(`insert into share_link (result_id, token) values ($1, $2)`, [
+      bobsResultId,
+      linkToken,
+    ]);
+  });
+
+  const cmp = (token: string, myResultId?: string) =>
+    `/share/${token}/compare${myResultId === undefined ? "" : `?myResultId=${myResultId}`}`;
+
+  const cases: ExactCase[] = [
+    [
+      "compare: myResultId missing",
+      () => [{ path: cmp(linkToken), headers: { "X-Guest-Token": guest.token } }],
+      400,
+      BAD_ID,
+    ],
+    [
+      "compare: myResultId not a UUID",
+      () => [{ path: cmp(linkToken, "not-a-uuid"), headers: { "X-Guest-Token": guest.token } }],
+      400,
+      BAD_ID,
+    ],
+    [
+      "compare: shareToken not a UUID",
+      () => [{ path: cmp("not-a-uuid", guest.id), headers: { "X-Guest-Token": guest.token } }],
+      400,
+      INVALID_SHARE_TOKEN,
+    ],
+    [
+      "compare: myResultId AND shareToken malformed (query checked first)",
+      () => [{ path: cmp("not-a-uuid", "not-a-uuid"), headers: { "X-Guest-Token": guest.token } }],
+      400,
+      BAD_ID,
+    ],
+    [
+      "compare: shareToken malformed AND empty token (param checked before header)",
+      () => [{ path: cmp("not-a-uuid", guest.id), headers: { "X-Guest-Token": "" } }],
+      400,
+      INVALID_SHARE_TOKEN,
+    ],
+    [
+      "compare: no token, no session",
+      () => [{ path: cmp(linkToken, guest.id) }],
+      400,
+      AUTH_REQUIRED,
+    ],
+    [
+      "compare: X-Guest-Token empty (even with a session)",
+      () => [{ path: cmp(linkToken, guest.id), headers: { "X-Guest-Token": "" } }, alice],
+      400,
+      AUTH_REQUIRED,
+    ],
+    [
+      "compare: no token, invalid session cookie",
+      () => [{ path: cmp(linkToken, guest.id) }, fakeSession()],
+      400,
+      AUTH_REQUIRED,
+    ],
+    [
+      "compare: unknown token AND no proof (proof checked first)",
+      () => [{ path: cmp(nowhere, guest.id) }],
+      400,
+      AUTH_REQUIRED,
+    ],
+    [
+      "compare: well-formed token that is no link",
+      () => [{ path: cmp(nowhere, guest.id), headers: { "X-Guest-Token": guest.token } }],
+      404,
+      SHARE_NOT_FOUND,
+    ],
+    [
+      "compare: myResultId does not exist",
+      () => [{ path: cmp(linkToken, nowhere), headers: { "X-Guest-Token": guest.token } }],
+      404,
+      NOT_FOUND,
+    ],
+    [
+      "compare: guest myResultId with a wrong token",
+      () => [{ path: cmp(linkToken, guest.id), headers: { "X-Guest-Token": nowhere } }],
+      404,
+      NOT_FOUND,
+    ],
+    [
+      "compare: someone else's myResultId (Bob's, Alice's session)",
+      () => [{ path: cmp(linkToken, bobsResultId) }, alice],
+      404,
+      NOT_FOUND,
+    ],
+  ];
+
+  it.each(cases)("%s", async (_name, build, status, body) => {
+    const [req, jar] = build();
+    const res = await send(req, jar);
+    const text = await res.text();
+    let parsed: unknown = text;
+    try {
+      parsed = JSON.parse(text);
+    } catch {}
+
+    expect(res.status).toBe(status);
+    expect(parsed).toEqual(body);
+  });
+});

@@ -22,12 +22,15 @@ response:
 - `404 SHARE_NOT_FOUND` → `shareToken` รูปแบบถูกแต่ไม่มีจริง
 - `404 RESULT_NOT_FOUND` → `myResultId` ไม่ใช่ของผู้ถาม หรือไม่มีผลนั้น
 
-ลำดับตรวจ:
-1. รูปแบบ `shareToken` (400 `INVALID_SHARE_TOKEN`)
-2. รูปแบบ `myResultId` (400 `INVALID_RESULT_ID`)
-3. proof (400 `AUTH_REQUIRED`)
-4. lookup token (404 `SHARE_NOT_FOUND`)
-5. เจ้าของ `myResultId` (404 `RESULT_NOT_FOUND`)
+ลำดับตรวจ (ตัดสิน 2026-12-01: ตามเฟรมเวิร์ก @hono/zod-openapi ซึ่งตรวจ query → param → header ที่ `node_modules/@hono/zod-openapi/dist/index.cjs:96-111` แล้วจึงเข้า handler):
+1. รูปแบบ `myResultId` (query) → 400 `INVALID_RESULT_ID`
+2. รูปแบบ `shareToken` (param) → 400 `INVALID_SHARE_TOKEN`
+3. header `X-Guest-Token` ว่าง → 400 `AUTH_REQUIRED`
+4. (handler) ไม่มี proof เลย → 400 `AUTH_REQUIRED`
+5. lookup token → 404 `SHARE_NOT_FOUND`
+6. เจ้าของ `myResultId` → 404 `RESULT_NOT_FOUND`
+
+ถ้า `myResultId` และ `shareToken` ผิดทั้งคู่ จะได้ `INVALID_RESULT_ID`
 
 ### พฤติกรรมเดิมของ `GET /results/:resultId` เมื่อ `X-Guest-Token` ว่าง (ทำตามทุกประการ)
 - header schema คือ `z.string().min(1).optional()` (`server/src/assessment/schema/get-result.schema.ts:16`) ค่าว่างจึงไม่ผ่าน validation
@@ -46,20 +49,27 @@ response:
      - ไม่มีแถวที่เทียบกับตัวเอง
 4. **Sharing อ่านข้อมูลจาก Assessment ผ่าน `src/assessment/public/` เท่านั้น:** ห้ามเขียนนิยามเจ้าของผลซ้ำ และไม่ export `isOwner` ตรงๆ
 6. **shareToken เป็น `crypto.randomUUID()`**
-7. **ไม่ใช้แคชใน Epic นี้:** controller ติด `TODO(security-debt)` เรื่อง rate-limit (OWASP API4) ตามรูปแบบของ submit/claim
+7. **ไม่ใช้แคชใน Epic นี้:** controller ติด `TODO(security-debt)` เรื่อง rate-limit (OWASP API4) ลงท้ายด้วย `SD-1` เหมือน S1/S2
 8. **auth ของ compare:** ใช้ `X-Guest-Token` หรือ session เหมือน `GET /results/:resultId`
    - อ่านผ่านฟังก์ชันอ่านตัวตนผู้ถามที่ `app.ts` ฉีดให้ (S1)
    - Sharing ไม่ import identity
 9. **รูปแบบ error:** ตามตาราง API ข้างบน body มาจาก `src/sharing/schema/errors.ts` (S1)
 11. **กฎ import:** ทุกไฟล์ใน `src/sharing/` (รวม `acl/`) import จาก `src/assessment/` ได้เฉพาะ `src/assessment/public/`
-12. **public/ ที่ใช้ในใบนี้:**
-    - ของจาก S1: ฟังก์ชันโหลดผลพร้อมเช็กเจ้าของ (ใช้กับ `myResultId`) และตัวสร้างฟังก์ชันอ่านตัวตนผู้ถาม
-    - ของจาก S2: ฟังก์ชันโหลดผลโดยไม่เช็กเจ้าของ (ใช้กับผลของลิงก์ หลัง lookup token สำเร็จ)
-    - เพิ่มในใบนี้:
-      - ฟังก์ชัน compat ระหว่าง 2 type ที่คืน compatible / challenging / ไม่มี
-      - `goldenPair` ของ type
+12. **public/ ที่ใช้ในใบนี้ (ตัดสิน 2026-12-01):**
+    - `findOwnedResult(db, myResultId, viewer)` ของ S1 คืน `{ id, mbtiType }`
+      - เพิ่ม `mbtiType` ให้ได้ `myType`
+      - ตัวห่อ `isOwner` ยังมีที่เดียว และพฤติกรรมของ POST /share ไม่เปลี่ยน
+    - `findResultAfterShareTokenCheck` ของ S2 ใช้เอาแค่ `mbtiType` ของอีกฝั่ง ไม่สร้างฟังก์ชันใหม่ (S3 เป็นผู้เรียกที่สอง)
+    - เพิ่มในใบนี้: `findTypePairFacts(db, myType, theirType): Promise<{ goldenPair, kind: "compatible" | "challenging" | null } | undefined>`
+      - รวมสองฟังก์ชันเดิมเป็นตัวเดียว
+      - ใช้ 1 query: `mbti_type_info` left join `mbti_type_compatibility`
     - ทั้งหมดผ่าน public/ เท่านั้น ห้ามเรียก repository ของ assessment ตรง และไม่ใช้แคช (ไม่ใช้ `cacheAside` / `compatCacheKey`)
-13. **ลำดับตรวจ:** `shareToken` ก่อน `myResultId` ตามหัวข้อ API
+    - ถ้า `findTypePairFacts` คืน `undefined` (type จาก DB ที่ไม่มีในตารางอ้างอิง ซึ่งไม่ควรเกิด) ให้ throw ได้ 500 ห้ามตอบ 404 หรือ label หลอก
+13. **ลำดับตรวจ:** ตามเฟรมเวิร์ก (ดูหัวข้อ API) ถ้า `myResultId` และ `shareToken` ผิดทั้งคู่ได้ `INVALID_RESULT_ID`
+14. **ฟังก์ชัน label แบบ pure:** `compatibilityLabel(myType, theirType, facts)` อยู่ที่ `src/sharing/services/compatibility-label.ts` เพราะ CompatibilityLabel เป็นภาษาของ Sharing ส่วน Assessment แค่ส่งข้อมูลดิบ
+15. **ไม่ทำกฎ depcruise ล็อกรายชื่อผู้เรียก `findResultAfterShareTokenCheck`:**
+    - id ปลอมเกิดได้ทางเดียวคือการ cast เป็น `ShareVerifiedResultId`
+    - จึงล็อกด้วยเทสที่สแกนจุด cast แทน (`src/share-verified-cast.test.ts`) ให้มีได้แค่ที่ `sharing/repositories/share-link.repository.ts`
 
 ## Acceptance Criteria
 - **AC1 เทียบได้**
@@ -89,7 +99,7 @@ response:
   - Then ได้ `400 INVALID_RESULT_ID`
   - Given `shareToken` ไม่ใช่ UUID
   - Then ได้ `400 INVALID_SHARE_TOKEN`
-  - ถ้าผิดทั้งคู่ ได้ `INVALID_SHARE_TOKEN`
+  - ถ้าผิดทั้งคู่ ได้ `INVALID_RESULT_ID` (query ถูกตรวจก่อน param ตามเฟรมเวิร์ก)
 - **AC7 เทียบกับลิงก์ของตัวเอง**
   - Given ลิงก์ของผลของผู้ถามเอง
   - When compare ด้วย `myResultId` ของตัวเอง
@@ -109,15 +119,24 @@ response:
     - token ไม่มีจริงและ `myResultId` ไม่ใช่ของผู้ถาม ได้ `404 SHARE_NOT_FOUND`
 
 ## Backend Layer Breakdown
-- Assessment public: เพิ่มฟังก์ชัน compat ระหว่าง 2 type และ `goldenPair` ของ type (ไม่ใช้แคช)
+- Assessment:
+  - repository ใหม่ของ pair facts
+  - `findResultOwnerById` เพิ่ม `mbti_type`
+  - public/ ได้ `findTypePairFacts` และ `findOwnedResult` คืน `mbtiType` (ไม่ใช้แคช)
 - Service:
-  - ฟังก์ชันคำนวณ label แบบ pure (เทส 256 คู่ได้โดยไม่ต่อ HTTP)
-  - flow ตามลำดับตรวจข้างบน
-- Route: `GET /share/{shareToken}/compare` + Zod schema (param, query, header) + hook ของ Sharing + `TODO(security-debt)` วางเหนือ `return routes.openapi(` เหมือน `claim-result.controllers.ts:64`
+  - `compatibility-label.ts` (pure)
+  - `compare-share.services.ts` ตามลำดับ: proof → token → เจ้าของ → theirType → pair facts → label
+  - ทุกขั้นอ่านอย่างเดียว ไม่ต้องใช้ transaction
+- Route:
+  - `GET /share/{shareToken}/compare` + Zod schema (param, query, header)
+  - hook ใหม่: query ผิดได้ `INVALID_RESULT_ID`, param ผิดได้ `INVALID_SHARE_TOKEN`, header ผิดได้ `AUTH_REQUIRED`
+  - security = `SHARE_OPTIONAL_SESSION_SECURITY`
+  - `TODO(security-debt)` วางเหนือ `return routes.openapi(`
+- `app.ts`: `createShareCompareRoutes(db, createViewerReader(auth))` นอก `if (auth)`
 
-รูปแบบ TODO ให้ตรงกับของเดิม:
+รูปแบบ TODO ให้ตรงกับของจริงใน S1/S2:
 ```ts
-// TODO(security-debt): OWASP API4 — ยังไม่มี rate limit ของ GET /share/:shareToken/compare (ทำพร้อม Cloudflare Rate Limiting ของ submit ก่อน deploy จริง)
+// TODO(security-debt): OWASP API4 — ยังไม่มี rate limit ของ GET /share/:shareToken/compare (ทำพร้อม Cloudflare Rate Limiting ของ submit ก่อน deploy จริง, SD-1)
 ```
 
 ## OWASP
@@ -128,16 +147,24 @@ response:
 | API4 | ไม่มี rate-limit | หนี้ตาม SD-1 (backlog Epic 5): `TODO(security-debt)` ใน controller |
 
 ## แผนเทส RED (เขียนก่อนโค้ด)
+ที่วางเทส (2026-12-01):
+- `server/src/compatibility-label.test.ts` (AC2-4): วางที่ `src/` เพราะอ่าน `assessment/repositories/seed-data.ts` และกฎ `sharing-to-assessment-only-via-public` จับไฟล์เทสด้วย
+- `server/src/share-compare.test.ts` (HTTP): วางที่ `src/` เพราะต้องใช้ session จาก fake-google
+- `server/src/assessment/public/public.test.ts`: `findTypePairFacts` และ `findOwnedResult` คืน `mbtiType`
+- `server/src/error-responses.test.ts` (H4 net)
+- `server/src/share-verified-cast.test.ts`: ล็อกจุด cast
+
+รายชื่อเทส:
 - `compare label — AC2 decision order`: `SAME_TYPE before GOLDEN_PAIR before the table before NEUTRAL`
 - `compare label — AC3 symmetric`: `label(A,B) equals label(B,A) for all 256 type pairs`
 - `compare label — AC4 pins the seed`: `256 pairs → SAME_TYPE 16, GOLDEN_PAIR 16, COMPATIBLE 32, CHALLENGING 64, NEUTRAL 128`
 - `GET /share/:shareToken/compare — AC1 owner compares`: `returns 200 with { label, myType, theirType }` (ทั้งแบบ guest token และแบบ session)
 - `GET /share/:shareToken/compare — AC5 not found`: `unknown token → 404 SHARE_NOT_FOUND; myResultId not mine / missing → 404 RESULT_NOT_FOUND`
-- `GET /share/:shareToken/compare — AC6 bad params`: `myResultId missing / not a UUID → 400 INVALID_RESULT_ID; shareToken not a UUID → 400 INVALID_SHARE_TOKEN; both → INVALID_SHARE_TOKEN`
+- `GET /share/:shareToken/compare — AC6 bad params`: `myResultId missing / not a UUID → 400 INVALID_RESULT_ID; shareToken not a UUID → 400 INVALID_SHARE_TOKEN; both → INVALID_RESULT_ID`
 - `GET /share/:shareToken/compare — AC7 my own link`: `returns SAME_TYPE`
 - `GET /share/:shareToken/compare — AC8 response shape`: `the body has only label, myType, theirType`
 - `GET /share/:shareToken/compare — AC10 no proof`: `no proof / empty X-Guest-Token (even with a session) → 400 AUTH_REQUIRED`
-- `GET /share/:shareToken/compare — AC11 check order`: `shareToken → myResultId → proof → token → owner`
+- `GET /share/:shareToken/compare — AC11 check order`: `myResultId (query) → shareToken (param) → header → proof → token → owner`
 - `GET /share/:shareToken/compare — OpenAPI`: `is documented`
 
 ## นอกขอบเขต
@@ -150,16 +177,14 @@ response:
 - `server/src/db/generate-erd.ts`: เป็นงานตอนปิด Epic ไม่ทำในใบนี้
 
 ## ให้ยืนยันกับโค้ดจริงตอน RED
-- **ลำดับ validation ของ zod-openapi ขัดกับ AC6/AC11:**
-  - `@hono/zod-openapi` 1.6.3 ตรวจ `query` ก่อน `param` แล้วค่อย `header` (`node_modules/@hono/zod-openapi/dist/index.cjs:96-111`)
-  - ถ้า `myResultId` อยู่ใน `request.query` ของ route, `myResultId` จะถูกตรวจก่อน `shareToken` ซึ่งขัดกับลำดับที่ต้องการ
-  - ต้องหาวิธีที่ได้ลำดับ `shareToken` ก่อน
-- **ชื่อและ signature ของฟังก์ชันใหม่ใน public/:**
-  - ฟังก์ชัน compat ระหว่าง 2 type และ `goldenPair` ของ type
-  - ปัจจุบันมีแค่ `findCompatibilityByType` (`get-result.repository.ts:31-40`) ซึ่งคืนรายการทั้งหมดของ type เดียว
-  - golden pair อยู่ใน `mbti_type_info.golden_pair_type`
-- **สิ่งที่เทส AC3-4 ใช้:** ต้องยืนยันว่าใช้ข้อมูลจาก seed (`seed-data.ts`) หรือจากฐาน test ที่ seed แล้วผ่านฟังก์ชันของ public/ (ทั้งสองแบบต้องแดงเมื่อ seed เปลี่ยน)
-  - ตรวจแล้วจาก seed ปัจจุบัน: 240 คู่ที่ไม่ใช่ตัวเอง แบ่งเป็น 96 แถวในตาราง (32/64), golden 16 และไม่มีแถว 128
+ข้อที่เคยค้างได้ข้อสรุปแล้วทั้งหมด (2026-12-01):
+- **ลำดับ validation:** ยอมตามเฟรมเวิร์ก (ข้อตัดสินใจ 13) และมีเทส AC11 ล็อกลำดับจริง
+- **ฟังก์ชันใหม่ใน public/:** `findTypePairFacts` (ข้อตัดสินใจ 12)
+- **ข้อมูลที่เทส AC3-4 ใช้:**
+  - เทส pure อ่าน `seed-data.ts` ตรงๆ
+  - เทส integration ของ `findTypePairFacts` อ่านฐาน test 6 คู่
+  - วันนี้ฐาน test ตรงกับ seed 96/96 แถว
+  - ความเสี่ยง: `seedReferenceData` ใช้ `onConflictDoNothing` ถ้า seed เปลี่ยน `kind` ของคู่เดิม ฐาน test ที่มีอยู่แล้วจะไม่อัปเดต (จดใน HANDOFF)
 
 ## เกณฑ์เสร็จ
 - `cd server && bun run verify` เขียว (check → typecheck → lint:deps → test)

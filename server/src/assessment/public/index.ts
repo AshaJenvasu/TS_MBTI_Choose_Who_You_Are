@@ -4,6 +4,7 @@ import type { Db } from "../../db/client";
 import type { Auth } from "../../identity/auth";
 import { findResultOwnerById } from "../repositories/result-owner.repository";
 import { findSharedResultById } from "../repositories/shared-result.repository";
+import { findTypePairFactsByTypes } from "../repositories/type-pair-facts.repository";
 import { isOwner, type ResultViewer } from "../services/get-result.services";
 
 /** For Sharing's FK (share_link.result_id) only. Sharing never queries test_result itself. */
@@ -17,10 +18,10 @@ export async function findOwnedResult(
   db: Db,
   resultId: string,
   viewer: ResultViewer,
-): Promise<{ id: string } | undefined> {
+): Promise<{ id: string; mbtiType: string } | undefined> {
   const row = await findResultOwnerById(db, resultId);
   if (!row || !isOwner(row, viewer)) return undefined;
-  return { id: row.id };
+  return { id: row.id, mbtiType: row.mbtiType };
 }
 
 /** What a shared link may show about a result (S2): no owner, no id, no scores, no dates. */
@@ -48,6 +49,19 @@ export async function findResultAfterShareTokenCheck(
   resultId: ShareVerifiedResultId,
 ): Promise<SharedResultData | undefined> {
   return findSharedResultById(db, resultId);
+}
+
+/**
+ * Reference data Sharing needs to label (myType, theirType): the golden pair of myType and
+ * the compatibility table's kind for the pair (null when the table has no row). One query,
+ * no cache. undefined if myType is unknown.
+ */
+export async function findTypePairFacts(
+  db: Db,
+  myType: string,
+  theirType: string,
+): Promise<{ goldenPair: string; kind: "compatible" | "challenging" | null } | undefined> {
+  return findTypePairFactsByTypes(db, myType, theirType);
 }
 
 /**
