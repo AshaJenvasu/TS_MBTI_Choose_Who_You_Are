@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Db } from "../../db/client";
+import { toBreakdown } from "./breakdown";
 import { QUESTIONS } from "./question-bank";
+import { mbtiTypeFromNet, scoreAxes } from "./scoring";
 import { submitTest } from "./submit-test.services";
 
 // Ordering guarantee of POST /test/submit: the response parts that can throw on malformed stored
@@ -53,11 +55,26 @@ describe("submitTest — malformed reference data fails before anything is writt
   it("positive control: good data writes exactly one row and returns the shaped result", async () => {
     const { db, inserted } = fakeDb(GOOD_ROW);
 
-    const result = await submitTest(db, ANSWERS, {
-      guestToken: "22222222-2222-4222-8222-222222222222",
-    });
+    const guestToken = "22222222-2222-4222-8222-222222222222";
+    const net = scoreAxes(ANSWERS);
+
+    const result = await submitTest(db, ANSWERS, { guestToken });
 
     expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({
+      userId: null,
+      guestToken,
+      mbtiType: mbtiTypeFromNet(net),
+      matchedCharacterId: 1,
+      eiScore: net.EI,
+      snScore: net.SN,
+      tfScore: net.TF,
+      jpScore: net.JP,
+    });
+    expect(result.resultId).toBe("11111111-1111-4111-8111-111111111111");
+    expect(result.guestToken).toBe(guestToken);
+    expect(result.mbtiType).toBe(mbtiTypeFromNet(net));
+    expect(result.breakdown).toEqual(toBreakdown(net));
     expect(result.character).toEqual({
       name: "ESTJ",
       imageUrl: "/placeholder/estj.png",
@@ -68,17 +85,22 @@ describe("submitTest — malformed reference data fails before anything is writt
     expect(result.goldenPair).toBe("ISTP");
   });
 
+  // The message is asserted so a broken fake chain (TypeError) cannot pass these for the wrong reason.
   it.each([
-    ["a description without a blank line", { description: "one block, no separator" }],
-    ["an empty tagline", { description: "\n\nbody only" }],
-    ["an empty body", { description: "tagline only\n\n" }],
-    ["a house outside the 4 houses", { house: "House ESTJ Placeholder" }],
-  ])("%s: submitTest throws and test_result gets no row", async (_name, bad) => {
+    [
+      "a description without a blank line",
+      { description: "one block, no separator" },
+      /no blank line/,
+    ],
+    ["an empty tagline", { description: "\n\nbody only" }, /empty tagline or an empty body/],
+    ["an empty body", { description: "tagline only\n\n" }, /empty tagline or an empty body/],
+    ["a house outside the 4 houses", { house: "House ESTJ Placeholder" }, /unknown house/],
+  ])("%s: submitTest throws and test_result gets no row", async (_name, bad, message) => {
     const { db, inserted } = fakeDb({ ...GOOD_ROW, ...bad });
 
     await expect(
       submitTest(db, ANSWERS, { guestToken: "22222222-2222-4222-8222-222222222222" }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(message);
 
     expect(inserted).toEqual([]);
   });
@@ -86,7 +108,7 @@ describe("submitTest — malformed reference data fails before anything is writt
   it("the same for a signed-in owner (userId)", async () => {
     const { db, inserted } = fakeDb({ ...GOOD_ROW, description: "no separator" });
 
-    await expect(submitTest(db, ANSWERS, { userId: "user-1" })).rejects.toThrow();
+    await expect(submitTest(db, ANSWERS, { userId: "user-1" })).rejects.toThrow(/no blank line/);
 
     expect(inserted).toEqual([]);
   });
