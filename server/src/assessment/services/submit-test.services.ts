@@ -49,6 +49,16 @@ export async function submitTest(
   const userId = "userId" in owner ? owner.userId : null;
   const guestToken = "guestToken" in owner ? owner.guestToken : null;
 
+  // Build everything that can throw on malformed stored data (description split, house check)
+  // BEFORE writing: there is no transaction here, so a throw after the insert would leave a saved
+  // result the client never hears about (it gets a 500 and no resultId/guestToken).
+  const character = toCharacterProfile({
+    name: matched.name,
+    imageUrl: matched.imageUrl,
+    description: matched.description,
+  });
+  const house = parseHouse(matched.house);
+
   const resultId = await insertTestResult(db, {
     userId,
     guestToken,
@@ -64,12 +74,8 @@ export async function submitTest(
     resultId,
     guestToken,
     mbtiType,
-    character: toCharacterProfile({
-      name: matched.name,
-      imageUrl: matched.imageUrl,
-      description: matched.description,
-    }),
-    house: parseHouse(matched.house),
+    character,
+    house,
     goldenPair: matched.goldenPairType,
     breakdown: toBreakdown(net),
   };

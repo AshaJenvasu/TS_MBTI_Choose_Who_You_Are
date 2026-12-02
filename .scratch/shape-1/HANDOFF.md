@@ -109,3 +109,10 @@
 
 ### ขั้นต่อไป
 ผู้ใช้สั่งเริ่มรอบ implement → ตรวจ 6 ข้อใน "ต้องตรวจก่อนลงมือ" ก่อน → RED (เทส) → GREEN → mutation → docs-stale → `verify`
+
+## Session 2026-12-02 (ต่อ) — แก้ลำดับใน POST /test/submit (แนวทาง A, ผู้ใช้เลือก)
+- ปัญหา: `submitTest` ไม่มี transaction และเดิมประกอบ `character`/`house` (`toCharacterProfile`/`parseHouse`/`splitDescription`) **หลัง** `insertTestResult` → ถ้าข้อมูลอ้างอิงผิดรูป ได้ 500 แต่แถว `test_result` ค้างอยู่ (guest: แถวกำพร้า, user: ขึ้นใน GET /results ทั้งที่ client เห็นว่าล้ม)
+- แก้: ประกอบ `character` และ `house` **ก่อน** insert (`server/src/assessment/services/submit-test.services.ts`) ไม่เปลี่ยนรูปทรง response ไม่เพิ่ม transaction
+- เทสใหม่: `server/src/assessment/services/submit-test.services.test.ts` (fake Db ไม่ต่อฐาน): ข้อมูลผิดรูป 4 แบบ + owner แบบ userId → throw และไม่มี insert; positive control; ไม่มีตัวละคร → throw ก่อน insert
+- RED: แดง 5 (แถวถูก insert ก่อน throw) · GREEN: 7/7 · mutation (คืนลำดับเดิม): แดง 5 แล้วคืน sha256 ตรง · `bun run verify` เขียว
+- ยังไม่ได้กันกรณี throw หลัง insert ด้วยเหตุอื่น (ตอนนี้ไม่มีโค้ดอื่นที่ throw หลัง insert); แนวทาง B (transaction) จดเป็นหนี้ ไม่ทำ
