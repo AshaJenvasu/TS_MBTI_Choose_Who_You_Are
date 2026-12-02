@@ -3,6 +3,12 @@ import type { CachePort } from "../../cache/cache-port";
 import type { Db } from "../../db/client";
 import { type Breakdown, toBreakdown } from "./breakdown";
 import {
+  type CharacterProfile,
+  type HouseName,
+  parseHouse,
+  toCharacterProfile,
+} from "./character-profile";
+import {
   COMPAT_CACHE_TTL_SECONDS,
   CompatibilityRowsSchema,
   compatCacheKey,
@@ -14,8 +20,8 @@ import {
 
 export type GetResultResponse = {
   mbtiType: string;
-  character: { name: string; imageUrl: string; description: string };
-  house: string;
+  character: CharacterProfile;
+  house: HouseName;
   goldenPair: string;
   compatibleTypes: string[];
   challengingTypes: string[];
@@ -79,12 +85,12 @@ export async function getResult(
 
   return {
     mbtiType: row.mbtiType,
-    character: {
+    character: toCharacterProfile({
       name: row.characterName,
       imageUrl: row.characterImageUrl,
       description: row.characterDescription,
-    },
-    house: row.house,
+    }),
+    house: parseHouse(row.house),
     goldenPair: row.goldenPairType,
     compatibleTypes: compatibility.filter((c) => c.kind === "compatible").map((c) => c.otherType),
     challengingTypes: compatibility.filter((c) => c.kind === "challenging").map((c) => c.otherType),

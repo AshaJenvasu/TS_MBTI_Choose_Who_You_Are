@@ -1,0 +1,167 @@
+REPORT — SHAPE-1 (รูปทรง response ให้สอดคล้องกันทุก endpoint)
+วันที่ 2026-12-02 · ผู้ใช้ commit เอง (ผมไม่ได้รัน git add / commit / push) · ไม่ได้ drop/ลบ/รีเซ็ต/รีซีดฐานข้อมูลใดๆ · ไม่แตะ DB schema/seed/migration
+
+สถานะ: เสร็จ พร้อมให้ผู้ใช้ commit (ดูหัวข้อ 8)
+  cd server && bun run verify เขียว: biome check, tsc, lint:deps (121 modules / 396 dependencies), test 30 ไฟล์ 511 เทส (เดิม 498 → +13)
+
+======================================================================
+1) ผลขั้น 0 (ตรวจก่อนลงมือ อ่านอย่างเดียว)
+======================================================================
+(a) baseline: 29 ไฟล์ 498 เทส เขียวทั้งหมด
+(b) create-share.services.ts: ไม่มี house/character/goldenPair/id ของผล/description ในโค้ด (คืน { shareToken, created }) ไม่กระทบ ticket
+    OpenAPI ที่ generate จริง (ก่อนแก้): มี component ที่ใช้ร่วมแค่ Breakdown; character ถูก inline ซ้ำ 4 ที่; house เป็น string ธรรมดา;
+    id ที่ list/claim; goldenPairType ที่ submit; description ใน character ของ submit/get-by-id/share view
+(c) Character.pick({ name, imageUrl }) ที่ลงทะเบียนด้วย .openapi("Character"): ออกมาเป็น schema แบบ inline (ไม่ใช่ $ref ไป Character และไม่เกิด component ใหม่เอง)
+    ต้อง .openapi("CharacterLite") ต่อท้าย จึงได้ component ใหม่ → ผมหยุดถาม ผู้ใช้เลือก "pick แล้วตั้งชื่อ CharacterLite"
+    ส่วน Character และ House (z.enum(...).openapi("House")) เป็น $ref ถูกต้องเมื่อใช้เป็น property
+(d) c.json ไม่ตรวจ response กับ Zod ตอนรัน (ทดลองส่ง body ผิดรูป/ค่า house นอก enum/field แถม → ได้ 200 และ body เดิมทุกตัวอักษร)
+    ผลที่ตามมา: enum House ใน Zod เป็นเอกสาร + ชนิดตอน compile ไม่ได้กันค่าจาก DB → ใช้ parseHouse (throw) กันที่ service/public แทน
+(e) DB เก็บ house เป็น text NOT NULL ไม่ใช่ enum ไม่มี check constraint (server/src/assessment/repositories/schema.ts:24)
+สคริปต์ทดลอง 2 ตัวอยู่ใน scratchpad ของ session (ไม่อยู่ใน repo) ไม่ต่อฐานข้อมูล
+
+======================================================================
+2) รายชื่อเทสแดงตอน RED (หลังเขียนเทส ก่อนแก้โค้ด): 27 เทสแดง + 1 ไฟล์โหลดไม่ได้
+======================================================================
+character-profile.test.ts (ไฟล์ใหม่) — โหลดไม่ได้: Cannot find module './character-profile'
+submit-test.controllers.test.ts
+  - returns 201 with guestToken and the full result shape
+  - returns the character stored for that type in the reference data
+  - SHAPE-1 — submit, get-by-id and the share view reference one shared Character schema
+  - SHAPE-1 — submit, get-by-id and the share view reference one shared House schema of the 4 houses, at top level
+get-result.controllers.test.ts
+  - returns 200 with the full result for the matching guest token
+  - the session user sees their own result: 200 with the full body
+  - works for a result just created through POST /test/submit
+  - documents the 200 body and the 404 error body
+list-results.controllers.test.ts
+  - returns every result of the user, ordered by created_at DESC, as whitelisted DTOs
+  - the item schema lists only the whitelisted fields
+  - each user gets their own list from the same endpoint
+  - user A never sees user B's or a guest's results
+  - 25 results, no page param → the 10 newest, page 1 of 3
+  - pages 1, 2, 3 hold 10, 10, 5 results: all 25, no duplicates, newest to oldest
+  - 12 results with the same created_at are ordered by id DESC, as Postgres orders them
+  - ?limit=500 / ?offset=5 / ?pageSize=500 / ?pageSize=500&limit=500&offset=5 is ignored (4 เทส)
+  - Alice 25, Bob 7, guests 3 → Bob sees total 7 and only his own results on every page
+claim-result.controllers.test.ts
+  - returns 200 with the short item, and GET /results now lists it
+share-view.test.ts
+  - returns 200 with exactly the SharedResultView, field for field the same as GET /results/:resultId
+sharing/acl/shared-result-view.test.ts
+  - returns exactly the allowlisted fields, in the allowlisted shape
+  - an extra field on the Assessment data (top level or inside character) never reaches the view
+  - returns a new object: the view does not share references with the source
+assessment/public/public.test.ts
+  - findOwnedResult, createViewerReader, testResult (FK only), findResultAfterShareTokenCheck (S2), findTypePairFacts (S3), nothing else  (รายการ export)
+  - returns exactly mbtiType, character { name, imageUrl, …}, house, goldenPair  (ชื่อเทสปรับเป็น tagline, body แล้ว)
+(ที่แดงด้วยเหตุผลที่ถูก: key เปลี่ยน, house ย้ายขึ้นบน, goldenPair, resultId, tagline/body, $ref ของ Character/House/CharacterLite, ฟังก์ชันแยกยังไม่มี)
+
+======================================================================
+3) รายการไฟล์ที่แก้ (ไม่มีไฟล์ DB/seed/migration)
+======================================================================
+ใหม่
+  server/src/assessment/services/character-profile.ts        — HOUSES, parseHouse, splitDescription, toCharacterProfile (จุดเดียวของการแยก description และการ narrow house)
+  server/src/assessment/services/character-profile.test.ts    — เทสของสองฟังก์ชัน
+  server/src/assessment/schema/character.schema.ts            — House, Character, CharacterLite (นิยามครั้งเดียว แบบเดียวกับ Breakdown)
+โค้ด
+  server/src/assessment/schema/submit-test.schema.ts          — character: Character, house ระดับบน, goldenPairType → goldenPair
+  server/src/assessment/schema/get-result.schema.ts           — Character / House กลาง
+  server/src/assessment/schema/list-results.schema.ts         — id → resultId, character: CharacterLite (claim ใช้ schema เดียวกัน)
+  server/src/sharing/schema/view-share.schema.ts              — Character / House กลาง (import ผ่าน assessment/public)
+  server/src/assessment/services/submit-test.services.ts      — โครงใหม่ + toCharacterProfile + parseHouse
+  server/src/assessment/services/get-result.services.ts       — toCharacterProfile + parseHouse
+  server/src/assessment/services/list-results.services.ts     — resultId (ฟังก์ชันเดียวใช้ร่วม list และ claim)
+  server/src/assessment/public/index.ts                       — export Character/House; findResultAfterShareTokenCheck แยก tagline/body และตรวจ house; SharedResultData ใหม่
+  server/src/sharing/acl/shared-result-view.ts                — ยังเลือกฟิลด์ทีละตัว (tagline, body แทน description)
+เทส
+  submit-test.controllers.test.ts (เพิ่ม describe "SHAPE-1 — OpenAPI shared Character and House" = เทสสัญญา $ref)
+  get-result.controllers.test.ts, list-results.controllers.test.ts, claim-result.controllers.test.ts,
+  share-view.test.ts, sharing/acl/shared-result-view.test.ts, assessment/public/public.test.ts
+เอกสาร
+  docs/adr/006-sharing-share-link-and-compare.md              — เพิ่มโน้ตลงวันที่ 2 ธ.ค. 2026 สองจุด (บรรทัด 30 และรายการ export ของ public/) ไม่ลบประวัติ
+ไม่ได้แตะ: schema.ts (Drizzle), seed-data.ts, migration, repositories (query), content-lock.test.ts (ยังเขียวโดยไม่แก้)
+
+รูปทรงหลังแก้ (ยืนยันจาก OpenAPI ที่ generate จริงด้วยสคริปต์ทดลอง):
+  SubmitTestResponse : resultId, guestToken?, mbtiType, character→$ref Character, house→$ref House, goldenPair, breakdown→$ref Breakdown
+  GetResultResponse  : mbtiType, character→$ref Character, house→$ref House, goldenPair, compatibleTypes[], challengingTypes[], breakdown→$ref Breakdown (ไม่มี resultId)
+  SharedResultView   : mbtiType, character→$ref Character, house→$ref House, goldenPair
+  ResultListItem     : resultId, mbtiType, character→$ref CharacterLite, createdAt  (list และ claim)
+  Character = { name, imageUrl, tagline, body } · CharacterLite = pick { name, imageUrl } · House = enum 4 บ้าน
+
+======================================================================
+4) ผล Mutation 4 ข้อ (แดง → คืนค่า → เขียว; ตรวจ sha256 ตรงไฟล์เดิมทุกข้อ และ git grep --untracked MUTATION ไม่เจอ)
+======================================================================
+1. ย้าย house กลับเข้าใน character ที่ submit (submit-test.services.ts)
+   → แดง 3: "returns 201 with guestToken and the full result shape", "returns the character stored for that type…", "works for a result just created through POST /test/submit" → คืนแล้ว 41/41 เขียว
+2. เปลี่ยน key resultId กลับเป็น id ใน toResultListItem (ฟังก์ชันที่ list และ claim ใช้ร่วม)
+   → แดง 12 (list 11 + claim 1) → คืนแล้ว 51/51 เขียว
+3. เขียน Character ซ้ำ inline ใน get-result.schema.ts แทนอ้างตัวกลาง
+   → แดง 2: "submit, get-by-id and the share view reference one shared Character schema" (เทสสัญญา) และ "documents the 200 body and the 404 error body" → คืนแล้ว 72/72 เขียว
+4. ทำให้ splitDescription สลับ tagline/body
+   → แดง 7 ใน 4 ไฟล์ (character-profile ×3, get-result ×2, submit ×1, public.test ×1) → คืนแล้วเขียน
+หมายเหตุ: share-view.test.ts ไม่แดงใน mutation 4 เพราะเทสนั้นเทียบ "share view == get-by-id" แบบสัมพัทธ์ (สองฝั่งใช้ฟังก์ชันเดียวกันจึงสลับเหมือนกัน) ส่วนค่าสัมบูรณ์ถูกล็อกโดย public.test.ts, get-result, submit
+
+======================================================================
+5) ผล test / typecheck / lint
+======================================================================
+bun run verify: เขียว (exit 0)
+  - biome check: ผ่าน (รัน check:fix ครั้งเดียวหลังเขียนโค้ด แก้ format ใน 3 ไฟล์ที่ผมแก้เอง)
+  - tsc --noEmit: ผ่าน
+  - lint:deps: ไม่มี violation (121 modules, 396 dependencies) — Sharing ได้ Character/House ผ่าน assessment/public เท่านั้น
+    (warning missing-tsc-transpiler เป็นของเดิมที่ CLAUDE.md บันทึกไว้แล้ว)
+  - test: 30 ไฟล์ 511 เทสผ่าน
+เทสที่รันเขียนลงฐาน mbti_test ตามปกติของ suite (global-setup เดิม) ไม่มีการ drop/รีเซ็ต
+
+======================================================================
+6) OWASP API check (เฉพาะที่เกี่ยว: API3 Broken Object Property Level Authorization)
+======================================================================
+- ฟิลด์ response ทุก endpoint ที่แตะมาจากการ "เลือกทีละฟิลด์" ในโค้ด: toCharacterProfile (name, imageUrl, tagline, body), toResultListItem, toSharedResultView (ACL), และ public.findResultAfterShareTokenCheck (ประกอบ object ใหม่) ไม่มี spread/omit
+- คอลัมน์ description ดิบไม่หลุดออก response: เทสยืนยัน submit และ get-by-id ไม่มี key description ทั้งใน character และระดับบน, share view ล็อก key ของ character = body, imageUrl, name, tagline และ ACL test ยืนยัน allowlist
+- ฟิลด์ภายในไม่หลุด: AC2 ของ share view (ไม่มี resultId/userId/guestToken/อีเมล/คะแนน/createdAt/"id") ยังเขียว; list/claim ยังไม่มี user_id/guest_token/id ของตัวละคร
+- ข้อสังเกตสำคัญ: เพราะ c.json ไม่ตรวจ/ตัดตาม Zod ตอนรัน (ผลขั้น 0 ข้อ d) ความปลอดภัยของ response พึ่ง allowlist ในโค้ดและเทสล็อก key เท่านั้น ไม่ใช่ schema
+- ค่า house นอก enum: ไม่ปล่อยออกไป — parseHouse โยน error → 500 ผ่าน global handler (ไม่ echo ข้อมูลภายใน)
+- ไม่มีการเปลี่ยน authentication/authorization ของ endpoint ใด (สิทธิ์ guest/session/public เหมือนเดิม)
+
+======================================================================
+7) Docs-stale check
+======================================================================
+ค้น: goldenPairType, description (ใน response), id เดิมของ list/claim, รูปทรง response ที่เปลี่ยน, tagline, split("\n\n") ใน .claude/CLAUDE.md, docs/adr/*.md, docs/*.md, DESIGN.md (ไม่มี README ใน repo)
+แก้แล้ว (เฉพาะบรรทัดที่ผิดตรงๆ):
+  - docs/adr/006-...md:30   `character { name, imageUrl, description }` → เพิ่มโน้ต "ปรับ 2 ธ.ค. 2026 ตาม SHAPE-1" (เดิมคงไว้ ไม่ลบ)
+  - docs/adr/006-...md ใต้รายการ export ของ public/ → เพิ่มโน้ตลงวันที่ว่ามี Character/House และ findResultAfterShareTokenCheck แยก tagline/body แล้ว
+ตรวจแล้วไม่ต้องแก้:
+  - .claude/CLAUDE.md:17 (SharedResultView = mbtiType, character, house, goldenPair) ยังถูกต้อง
+  - .claude/CLAUDE.md:57 key v2 (แก้ไปแล้วใน DOCS-1)
+  - docs/schema.dbml ไม่เกี่ยว (ไม่มี response)
+  - ไม่พบ goldenPairType ใน docs/.claude/DESIGN.md
+ไม่แตะตามสั่ง: .claude/CLAUDE.md:58 ("v1 → v2") และ ADR-006:91 (ฐาน test) — ไม่เกี่ยวกับรูปทรง response; .scratch ทั้งหมด
+
+======================================================================
+8) สิ่งที่ตัดสินใจเองระหว่างทาง (ไม่ขัดข้อตัดสินใจ 9 ข้อ)
+======================================================================
+1. splitDescription: แยกที่ "\n\n" ตัวแรก; blank line ที่ตามมาอยู่ใน body; ไม่มี "\n\n", tagline ว่าง หรือ body ว่าง → throw (ตามค่าเริ่มต้นที่ผู้ใช้เสนอ; ข้อมูลใน seed/content-lock มี "\n\n" พอดี 1 จุดทุกตัว จึงไม่กระทบข้อมูลจริง)
+2. parseHouse: ค่า house ใน DB ที่ไม่อยู่ใน 4 บ้าน → throw (สอดคล้องกับข้อ 1; HANDOFF ข้อ "ต้องตรวจ 5" ไม่ได้กำหนดพฤติกรรม ผมใช้ค่าเริ่มต้นเดียวกับ description และรายงานตรงนี้ ถ้าไม่เหมาะบอกได้)
+3. จุดเดียวของการแยก: character-profile.ts (services) — getResult, submitTest และ public.findResultAfterShareTokenCheck เรียก toCharacterProfile ตัวเดียวกัน; จึงให้ Sharing ได้ tagline/body สำเร็จรูปจาก public/ โดย Sharing ไม่ต้อง import services ของ Assessment
+4. public/index.ts เพิ่ม export `Character` และ `House` (Zod) เพื่อให้ view-share.schema.ts ใน Sharing อ้างตัวกลางตัวเดียวกันได้โดยไม่ผิดกฎ sharing-to-assessment-only-via-public; อัปเดตเทสล็อกรายการ export แล้ว
+5. CharacterLite เป็น component ลำดับที่ 4 ใน OpenAPI (ผู้ใช้เลือก); เทสสัญญา 3 ชิ้นยังเป็น Breakdown/Character/House ส่วน CharacterLite ตรวจแค่ในเทส OpenAPI เดิมของ list (ว่า item.character อ้าง $ref CharacterLite และมี key name, imageUrl)
+6. submit-test.schema.ts: goldenPair ไม่เพิ่ม description ใน OpenAPI (คงเหมือน goldenPairType เดิม ไม่มีคำอธิบาย)
+7. ผู้ใช้ไม่ได้ขอแก้ repository; query ที่ select description ดิบ/ goldenPairType ยังอยู่ในชั้น repository (ชื่อคอลัมน์ภายใน ไม่ใช่ response)
+
+======================================================================
+9) หนี้ที่จดไว้ (นอก ticket ไม่ได้ทำ)
+======================================================================
+D1. .claude/CLAUDE.md:58 ("v1 → v2" ในกฎ bump) และ compatibility-cache.ts:4 มีข้อความแบบเดียวกัน — อ่านเป็นตัวอย่างหรือสถานะก็ได้ ยังไม่แก้ตามสั่ง
+D2. ADR-006:91 (ฐาน test) — ป้าย "ยังไม่ได้ทดสอบ" ล้าสมัยหลัง CONTENT-1 และข้อความไม่ครอบคลุมกรณีแถวเก่าไม่ถูกลบ/แถวใหม่ถูกเพิ่ม (ยังไม่แก้ตามสั่ง)
+D3. เอกสารใน .scratch ที่ล้าสมัยจาก SHAPE-1: shape-1/INVENTORY.md (ภาพก่อนแก้), content-1/REPORT-round2.md (บอก frontend ให้ split("\n\n") — ตอนนี้ response แยก tagline/body ให้แล้ว), sharing/* ที่อ้าง description ของ SharedResultView
+D4. docs/architecture.md และ docs/deps.html เป็นกราฟ dependency ที่ generate ไว้ ยังไม่รวมไฟล์ใหม่ (character.schema.ts, character-profile.ts) และ edge Sharing → assessment/public (Character/House) — ไม่ได้ generate ใหม่
+D5. compare: Zod ของ label เป็น string ไม่ใช่ enum ชนิดจริง (compare-share.schema.ts:29 ใช้ cast) — ไม่เกี่ยวกับ 3 ชิ้นนี้ (หนี้เดิมจาก INVENTORY)
+D6. breakdown มีแค่ submit และ get-by-id (ตั้งใจ ไม่ใช่หนี้ ตามข้อ 8 และ INVENTORY) — จดไว้เฉยๆ
+D7. ชิ้นส่วนกลางที่ยังไม่มี (ข้อ 9 ห้ามขยาย): goldenPair เป็น string ธรรมดาในสามที่ (submit/get/share view) ไม่มี component; รูปแบบ type code 4 ตัวอักษรซ้ำหลายที่ (z.string().length(4))
+D8. c.json ไม่ตรวจ response กับ Zod ตอนรัน (ผลขั้น 0 d): ถ้าต้องการให้ schema เป็นด่านจริง ต้องตัดสินใจแยกต่างหาก (เช่น parse ก่อนส่ง) — ไม่ได้ทำ
+D9. แคชของ GET /results/:id เก็บแค่ compat rows ไม่เกี่ยวกับ shape นี้ (ไม่ต้อง bump COMPAT_CACHE_KEY_VERSION) — ยืนยันแล้ว เพราะไม่ได้แตะ mbti_type_compatibility
+
+======================================================================
+10) พร้อมให้ผู้ใช้ commit หรือยัง
+======================================================================
+พร้อม — ไฟล์ที่เปลี่ยน: 16 ไฟล์ที่แก้ + 3 ไฟล์ใหม่ใน server/src, docs/adr/006 (1 ไฟล์) + โฟลเดอร์ .scratch/shape-1/ (HANDOFF.md, INVENTORY.md, REPORT.txt)
+ผมไม่ได้รัน git add / commit / push

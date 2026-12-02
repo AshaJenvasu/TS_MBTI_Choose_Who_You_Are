@@ -76,6 +76,8 @@ async function insertResult(userId: string | null) {
 describe("assessment public — S1 AC10 + S2 + S3 exports exactly what Sharing needs", () => {
   it("findOwnedResult, createViewerReader, testResult (FK only), findResultAfterShareTokenCheck (S2), findTypePairFacts (S3), nothing else", () => {
     expect(Object.keys(publicApi).sort()).toEqual([
+      "Character", // SHAPE-1: the shared Zod pieces Sharing's share-view response points at
+      "House",
       "createViewerReader",
       "findOwnedResult",
       "findResultAfterShareTokenCheck",
@@ -144,7 +146,7 @@ describe("assessment public — AC10 createViewerReader (same logic as GET /resu
 });
 
 describe("assessment public — S2 findResultAfterShareTokenCheck (no owner check, view fields only)", () => {
-  it("returns exactly mbtiType, character { name, imageUrl, description }, house, goldenPair", async () => {
+  it("returns exactly mbtiType, character { name, imageUrl, tagline, body }, house, goldenPair", async () => {
     const alice = await signInAs(ALICE);
     const mine = await insertResult(alice.userId);
 
@@ -154,12 +156,16 @@ describe("assessment public — S2 findResultAfterShareTokenCheck (no owner chec
     // assessment/repositories/content-lock.test.ts.
     const enfpType = MBTI_TYPES.find((t) => t.typeCode === "ENFP")!;
     const enfpCharacter = CHARACTERS.find((c) => c.mbtiType === "ENFP")!;
+    // SHAPE-1: the description is already split into tagline + body here (the one place for
+    // the share view); the test splits the seed text itself.
+    const [tagline, ...rest] = enfpCharacter.description.split("\n\n");
     expect(found).toEqual({
       mbtiType: "ENFP",
       character: {
         name: enfpCharacter.name,
         imageUrl: enfpCharacter.imageUrl,
-        description: enfpCharacter.description,
+        tagline,
+        body: rest.join("\n\n"),
       },
       house: enfpType.house,
       goldenPair: enfpType.goldenPairType,
@@ -170,6 +176,12 @@ describe("assessment public — S2 findResultAfterShareTokenCheck (no owner chec
       "goldenPair",
       "house",
       "mbtiType",
+    ]);
+    expect(Object.keys(found?.character ?? {}).sort()).toEqual([
+      "body",
+      "imageUrl",
+      "name",
+      "tagline",
     ]);
   });
 

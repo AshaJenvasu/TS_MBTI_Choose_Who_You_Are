@@ -1,4 +1,6 @@
 import { z } from "@hono/zod-openapi";
+// The shared response pieces come through Assessment's published API (rule sharing-to-assessment-only-via-public).
+import { Character, House } from "../../assessment/public";
 
 export const ViewShareParams = z.object({
   shareToken: z.uuid().openapi({
@@ -11,12 +13,8 @@ export const ViewShareParams = z.object({
 export const SharedResultViewResponse = z
   .object({
     mbtiType: z.string().length(4),
-    character: z.object({
-      name: z.string(),
-      imageUrl: z.string(),
-      description: z.string(),
-    }),
-    house: z.string(),
+    character: Character,
+    house: House,
     goldenPair: z.string().length(4).openapi({
       description: "MBTI type code of the golden pair, e.g. ENFP",
     }),

@@ -39,7 +39,7 @@ const INVALID_SHARE_TOKEN = {
 };
 
 const ALLOWED_KEYS = ["character", "goldenPair", "house", "mbtiType"];
-const CHARACTER_KEYS = ["description", "imageUrl", "name"];
+const CHARACTER_KEYS = ["body", "imageUrl", "name", "tagline"]; // SHAPE-1: no description
 
 let googleUser: GoogleProfile = ALICE;
 

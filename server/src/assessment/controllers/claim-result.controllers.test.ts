@@ -91,9 +91,9 @@ describe("POST /results/:resultId/claim — AC1 claim succeeds", () => {
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(Object.keys(body).sort()).toEqual(["character", "createdAt", "id", "mbtiType"]);
+    expect(Object.keys(body).sort()).toEqual(["character", "createdAt", "mbtiType", "resultId"]);
     expect(Object.keys(body.character).sort()).toEqual(["imageUrl", "name"]);
-    expect(body.id).toBe(guest.id);
+    expect(body.resultId).toBe(guest.id);
     expect(body.mbtiType).toBe("ENFP");
 
     const list = await app.request("/results", { headers: { Cookie: alice.jar.header() } });

@@ -63,6 +63,12 @@ const get = (resultId: string, guestToken?: string) =>
 
 const nowhere = () => crypto.randomUUID();
 
+/** The stored "<tagline>\n\n<body>", split by the test itself (independent of the service). */
+function splitStored(description: string) {
+  const [tagline = "", ...rest] = description.split("\n\n");
+  return { tagline, body: rest.join("\n\n") };
+}
+
 /** Expected data, read with raw SQL (independent of the repository code). */
 async function expectedFor(mbtiType: string) {
   const info = await pool.query(
@@ -127,11 +133,15 @@ describe("GET /results/:resultId — AC1 owner sees the result", () => {
       "mbtiType",
     ]);
     expect(body.mbtiType).toBe("ENFP");
-    expect(Object.keys(body.character).sort()).toEqual(["description", "imageUrl", "name"]);
+    // SHAPE-1: tagline + body instead of description; no resultId in this response.
+    expect(body).not.toHaveProperty("resultId");
+    expect(body.character).not.toHaveProperty("description");
+    expect(body.character).not.toHaveProperty("house");
+    expect(Object.keys(body.character).sort()).toEqual(["body", "imageUrl", "name", "tagline"]);
     expect(body.character).toEqual({
       name: expected.row.name,
       imageUrl: expected.row.image_url,
-      description: expected.row.description,
+      ...splitStored(expected.row.description),
     });
     expect(body.house).toBe(expected.row.house);
     expect(body.goldenPair).toBe(expected.row.golden_pair_type);
@@ -177,7 +187,8 @@ describe("GET /results/:resultId — AC1 owner sees the result", () => {
     const body = await res.json();
     expect(body.mbtiType).toBe(created.mbtiType);
     expect(body.character.name).toBe(created.character.name);
-    expect(body.house).toBe(created.character.house);
+    expect(body.house).toBe(created.house);
+    expect(body.character).toEqual(created.character);
   });
 });
 
@@ -311,7 +322,7 @@ describe("GET /results/:resultId — A3 signed-in owner (session, no X-Guest-Tok
       character: {
         name: expected.row.name,
         imageUrl: expected.row.image_url,
-        description: expected.row.description,
+        ...splitStored(expected.row.description),
       },
       house: expected.row.house,
       goldenPair: expected.row.golden_pair_type,
@@ -453,10 +464,13 @@ describe("GET /results/:resultId — OpenAPI document", () => {
       "house",
       "mbtiType",
     ]);
-    expect(Object.keys(ok.properties.character.properties).sort()).toEqual([
-      "description",
+    // character is the shared Character component (see SHAPE-1 in submit-test.controllers.test.ts).
+    expect(ok.properties.character.$ref).toBe("#/components/schemas/Character");
+    expect(Object.keys(schemas.Character.properties).sort()).toEqual([
+      "body",
       "imageUrl",
       "name",
+      "tagline",
     ]);
     const notFound = schemas.ResultNotFoundResponse.properties.error;
     expect(notFound.properties.code.enum).toEqual(["RESULT_NOT_FOUND"]);

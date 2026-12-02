@@ -1,15 +1,13 @@
 import { z } from "@hono/zod-openapi";
 import { MAX_PAGE } from "../services/pagination";
+import { CharacterLite } from "./character.schema";
 
-/** One entry in the result history. Whitelist: no user_id, guest_token or character id. */
+/** One entry in the result history (also the claim response). Whitelist: no user_id, guest_token or character id. */
 export const ResultListItem = z
   .object({
-    id: z.uuid(),
+    resultId: z.uuid(),
     mbtiType: z.string().length(4),
-    character: z.object({
-      name: z.string(),
-      imageUrl: z.string(),
-    }),
+    character: CharacterLite,
     createdAt: z.iso.datetime().openapi({ description: "When the test was taken (ISO 8601, UTC)" }),
   })
   .openapi("ResultListItem");

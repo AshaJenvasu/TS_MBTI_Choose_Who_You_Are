@@ -3,8 +3,8 @@ import type { SharedResultData } from "../../assessment/public";
 /** What a visitor of a share link sees: anonymous, no ids, no scores, no dates (S2). */
 export type SharedResultView = {
   mbtiType: string;
-  character: { name: string; imageUrl: string; description: string };
-  house: string;
+  character: SharedResultData["character"];
+  house: SharedResultData["house"];
   goldenPair: string;
 };
 
@@ -19,7 +19,8 @@ export function toSharedResultView(source: SharedResultData): SharedResultView {
     character: {
       name: source.character.name,
       imageUrl: source.character.imageUrl,
-      description: source.character.description,
+      tagline: source.character.tagline,
+      body: source.character.body,
     },
     house: source.house,
     goldenPair: source.goldenPair,

@@ -86,37 +86,40 @@ describe("POST /test/submit — AC1 guest submit succeeds", () => {
     expect(Object.keys(body).sort()).toEqual([
       "breakdown",
       "character",
-      "goldenPairType",
+      "goldenPair",
       "guestToken",
+      "house",
       "mbtiType",
       "resultId",
     ]);
     expect(body.resultId).toMatch(UUID);
     expect(body.guestToken).toMatch(UUID);
     expect(body.mbtiType).toBe("ENFP");
-    expect(body.goldenPairType).toBe("INFJ");
-    expect(Object.keys(body.character).sort()).toEqual([
-      "description",
-      "house",
-      "imageUrl",
-      "name",
-    ]);
+    expect(body.goldenPair).toBe("INFJ");
+    // SHAPE-1: house is top level (not inside character); the character has tagline + body
+    // instead of one description; goldenPairType is gone.
+    expect(body).not.toHaveProperty("goldenPairType");
+    expect(body.character).not.toHaveProperty("house");
+    expect(body.character).not.toHaveProperty("description");
+    expect(Object.keys(body.character).sort()).toEqual(["body", "imageUrl", "name", "tagline"]);
   });
 
   it("returns the character stored for that type in the reference data", async () => {
     const body = await (await submit({ answers: ENFP_ANSWERS })).json();
     const { rows } = await pool.query(
-      // house now lives on mbti_type_info; the submit response keeps character.house.
       `select c.name, i.house, c.image_url, c.description
        from "character" c join mbti_type_info i on i.type_code = c.mbti_type
        where c.mbti_type = 'ENFP'`,
     );
+    // The test splits the stored "<tagline>\n\n<body>" itself (independent of the service).
+    const [tagline, ...rest] = (rows[0].description as string).split("\n\n");
     expect(body.character).toEqual({
       name: rows[0].name,
-      house: rows[0].house,
       imageUrl: rows[0].image_url,
-      description: rows[0].description,
+      tagline,
+      body: rest.join("\n\n"),
     });
+    expect(body.house).toBe(rows[0].house);
   });
 
   it("records exactly one TestResult as a guest row", async () => {
@@ -269,7 +272,8 @@ describe("POST /test/submit — AC4 deterministic result", () => {
     expect(a.mbtiType).toBe("ISTJ");
     expect(b.mbtiType).toBe(a.mbtiType);
     expect(b.character).toEqual(a.character);
-    expect(b.goldenPairType).toBe(a.goldenPairType);
+    expect(b.goldenPair).toBe(a.goldenPair);
+    expect(b.house).toBe(a.house);
 
     expect(b.resultId).not.toBe(a.resultId);
     expect(b.guestToken).not.toBe(a.guestToken);
@@ -471,5 +475,31 @@ describe("Ticket 5 — OpenAPI", () => {
     for (const field of Object.values(b.properties) as any[]) {
       expect(field).toMatchObject({ type: "integer", minimum: 0, maximum: 100 });
     }
+  });
+});
+
+// SHAPE-1 cross-endpoint contract: exactly three shared pieces (Breakdown above, Character and
+// House here). Every full-result response points at the one definition by $ref; a copy written
+// inline in one endpoint would break this. Deliberately not extended to other fields.
+describe("SHAPE-1 — OpenAPI shared Character and House", () => {
+  const schemas = app.getOpenAPIDocument(OPENAPI_CONFIG).components?.schemas as Record<string, any>;
+
+  it("submit, get-by-id and the share view reference one shared Character schema", () => {
+    for (const name of ["SubmitTestResponse", "GetResultResponse", "SharedResultView"]) {
+      expect(schemas[name].properties.character.$ref, name).toBe("#/components/schemas/Character");
+    }
+    expect(Object.keys(schemas.Character.properties).sort()).toEqual([
+      "body",
+      "imageUrl",
+      "name",
+      "tagline",
+    ]);
+  });
+
+  it("submit, get-by-id and the share view reference one shared House schema of the 4 houses, at top level", () => {
+    for (const name of ["SubmitTestResponse", "GetResultResponse", "SharedResultView"]) {
+      expect(schemas[name].properties.house.$ref, name).toBe("#/components/schemas/House");
+    }
+    expect([...schemas.House.enum].sort()).toEqual(["Foxwit", "Moonmoth", "Swiftwing", "Wolfward"]);
   });
 });

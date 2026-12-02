@@ -7,11 +7,12 @@ import { toSharedResultView } from "./shared-result-view";
 const ALLOWED = {
   mbtiType: "ENFP",
   character: {
-    name: "Type ENFP Placeholder",
+    name: "ENFP",
     imageUrl: "/placeholder/enfp.png",
-    description: "Type ENFP Placeholder description",
+    tagline: "a tagline",
+    body: "a body",
   },
-  house: "House ENFP Placeholder",
+  house: "Moonmoth" as const,
   goldenPair: "INFJ",
 };
 
@@ -23,7 +24,7 @@ describe("shared view mapping — AC3 picks fields one by one", () => {
 
     expect(view).toEqual(ALLOWED);
     expect(Object.keys(view).sort()).toEqual(["character", "goldenPair", "house", "mbtiType"]);
-    expect(Object.keys(view.character).sort()).toEqual(["description", "imageUrl", "name"]);
+    expect(Object.keys(view.character).sort()).toEqual(["body", "imageUrl", "name", "tagline"]);
   });
 
   it("an extra field on the Assessment data (top level or inside character) never reaches the view", () => {

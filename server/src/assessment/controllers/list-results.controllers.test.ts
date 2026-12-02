@@ -121,7 +121,7 @@ const list = (jar?: CookieJar) =>
 const listQuery = (query: string, jar?: CookieJar) =>
   app.request(`/results${query}`, jar ? { headers: { Cookie: jar.header() } } : {});
 
-type Item = { id: string; mbtiType: string; character: object; createdAt: string };
+type Item = { resultId: string; mbtiType: string; character: object; createdAt: string };
 type Page = { items: Item[]; page: number; pageSize: number; total: number; totalPages: number };
 
 const INVALID_PAGE = { error: { code: "INVALID_PAGE", message: expect.any(String) } };
@@ -149,14 +149,14 @@ describe("GET /results — AC1 the signed-in user's results, newest first", () =
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as Page;
-    expect(body.items.map((r) => r.id)).toEqual([newest, middle, oldest]);
+    expect(body.items.map((r) => r.resultId)).toEqual([newest, middle, oldest]);
 
     for (const item of body.items) {
-      expect(Object.keys(item).sort()).toEqual(["character", "createdAt", "id", "mbtiType"]);
+      expect(Object.keys(item).sort()).toEqual(["character", "createdAt", "mbtiType", "resultId"]);
       expect(Object.keys(item.character).sort()).toEqual(["imageUrl", "name"]);
     }
     expect(body.items[0]).toEqual({
-      id: newest,
+      resultId: newest,
       mbtiType: "ENFP",
       character: await characterOf("ENFP"),
       createdAt: "2026-03-01T00:00:00.000Z",
@@ -227,7 +227,7 @@ describe("GET /results — AC4 BOLA: only the session user's results", () => {
 
     const res = await list(alice.jar);
 
-    const ids = ((await res.json()) as Page).items.map((r) => r.id);
+    const ids = ((await res.json()) as Page).items.map((r) => r.resultId);
     expect(ids).toEqual([aliceIds[1], aliceIds[0]]);
     for (const other of othersIds) expect(ids).not.toContain(other);
   });
@@ -265,8 +265,8 @@ describe("GET /results — AC4 BOLA: only the session user's results", () => {
       createdAt: "2026-01-03T00:00:00Z",
     });
 
-    const forAlice = ((await (await list(alice.jar)).json()) as Page).items.map((r) => r.id);
-    const forBob = ((await (await list(bob.jar)).json()) as Page).items.map((r) => r.id);
+    const forAlice = ((await (await list(alice.jar)).json()) as Page).items.map((r) => r.resultId);
+    const forBob = ((await (await list(bob.jar)).json()) as Page).items.map((r) => r.resultId);
 
     expect(forAlice).toEqual([a]);
     expect(forBob).toEqual([b]);
@@ -286,18 +286,19 @@ describe("GET /results — OpenAPI", () => {
 
   it("the item schema lists only the whitelisted fields", () => {
     const item = doc.components?.schemas?.ResultListItem as {
-      properties: Record<string, { properties?: object }>;
+      properties: Record<string, { $ref?: string }>;
     };
     expect(Object.keys(item.properties).sort()).toEqual([
       "character",
       "createdAt",
-      "id",
       "mbtiType",
+      "resultId",
     ]);
-    expect(Object.keys(item.properties.character!.properties!).sort()).toEqual([
-      "imageUrl",
-      "name",
-    ]);
+    // SHAPE-1: the item's character is Character.pick({ name, imageUrl }), registered once as
+    // CharacterLite (a plain .pick() would be an inline copy without a $ref).
+    expect(item.properties.character!.$ref).toBe("#/components/schemas/CharacterLite");
+    const lite = doc.components?.schemas?.CharacterLite as { properties: object };
+    expect(Object.keys(lite.properties).sort()).toEqual(["imageUrl", "name"]);
   });
 
   it("GET /results/{resultId} (guest token) is still documented", () => {
@@ -321,7 +322,7 @@ describe("GET /results — C1 AC1 first page by default", () => {
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as Page;
-    expect(body.items.map((r) => r.id)).toEqual(expected.slice(0, 10));
+    expect(body.items.map((r) => r.resultId)).toEqual(expected.slice(0, 10));
     expect(body).toMatchObject({ page: 1, pageSize: 10, total: 25, totalPages: 3 });
   });
 });
@@ -342,7 +343,7 @@ describe("GET /results — C1 AC2 pages 2 and 3", () => {
     expect(pages.map((p) => p.items.length)).toEqual([10, 10, 5]);
     expect(pages.map((p) => p.page)).toEqual([1, 2, 3]);
     for (const p of pages) expect(p).toMatchObject({ pageSize: 10, total: 25, totalPages: 3 });
-    const all = pages.flatMap((p) => p.items.map((r) => r.id));
+    const all = pages.flatMap((p) => p.items.map((r) => r.resultId));
     expect(all).toEqual(expected);
     expect(new Set(all).size).toBe(25);
   });
@@ -361,9 +362,9 @@ describe("GET /results — C1 AC3 equal created_at across the page 1/2 boundary"
     const page1 = (await (await listQuery("?page=1", jar)).json()) as Page;
     const page2 = (await (await listQuery("?page=2", jar)).json()) as Page;
 
-    expect(page1.items.map((r) => r.id)).toEqual(expected.slice(0, 10));
-    expect(page2.items.map((r) => r.id)).toEqual(expected.slice(10));
-    expect(new Set([...page1.items, ...page2.items].map((r) => r.id)).size).toBe(12);
+    expect(page1.items.map((r) => r.resultId)).toEqual(expected.slice(0, 10));
+    expect(page2.items.map((r) => r.resultId)).toEqual(expected.slice(10));
+    expect(new Set([...page1.items, ...page2.items].map((r) => r.resultId)).size).toBe(12);
   });
 });
 
@@ -457,7 +458,7 @@ describe("GET /results — C1 AC8 the client cannot choose how many rows the ser
 
       expect(res.status).toBe(200);
       const body = (await res.json()) as Page;
-      expect(body.items.map((r) => r.id)).toEqual(expected.slice(0, 10));
+      expect(body.items.map((r) => r.resultId)).toEqual(expected.slice(0, 10));
       expect(body).toMatchObject({ page: 1, pageSize: 10, total: 25, totalPages: 3 });
     },
   );
@@ -487,7 +488,7 @@ describe("GET /results — C1 AC10 BOLA: total and items are the session user's 
     const page2 = (await (await listQuery("?page=2", bob.jar)).json()) as Page;
 
     expect(page1).toMatchObject({ page: 1, pageSize: 10, total: 7, totalPages: 1 });
-    expect(page1.items.map((r) => r.id)).toEqual(await idsInDbOrder(bob.userId));
+    expect(page1.items.map((r) => r.resultId)).toEqual(await idsInDbOrder(bob.userId));
     expect(page2).toEqual({ items: [], page: 2, pageSize: 10, total: 7, totalPages: 1 });
     const seen = JSON.stringify([page1, page2]);
     for (const other of [...aliceIds, ...guestIds]) expect(seen).not.toContain(other);

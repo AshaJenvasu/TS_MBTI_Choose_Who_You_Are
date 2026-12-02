@@ -4,19 +4,21 @@ import {
   insertTestResult,
 } from "../repositories/submit-test.repository";
 import { type Breakdown, toBreakdown } from "./breakdown";
+import {
+  type CharacterProfile,
+  type HouseName,
+  parseHouse,
+  toCharacterProfile,
+} from "./character-profile";
 import { mbtiTypeFromNet, scoreAxes, type Answer } from "./scoring";
 
 export type SubmitTestResult = {
   resultId: string;
   guestToken: string | null;
   mbtiType: string;
-  character: {
-    name: string;
-    house: string;
-    imageUrl: string;
-    description: string;
-  };
-  goldenPairType: string;
+  character: CharacterProfile;
+  house: HouseName;
+  goldenPair: string;
   breakdown: Breakdown;
 };
 
@@ -62,13 +64,13 @@ export async function submitTest(
     resultId,
     guestToken,
     mbtiType,
-    character: {
+    character: toCharacterProfile({
       name: matched.name,
-      house: matched.house,
       imageUrl: matched.imageUrl,
       description: matched.description,
-    },
-    goldenPairType: matched.goldenPairType,
+    }),
+    house: parseHouse(matched.house),
+    goldenPair: matched.goldenPairType,
     breakdown: toBreakdown(net),
   };
 }

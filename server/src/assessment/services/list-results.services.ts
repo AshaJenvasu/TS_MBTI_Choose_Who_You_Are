@@ -3,7 +3,7 @@ import { countResultsByUserId, findResultsByUserId } from "../repositories/list-
 import { PAGE_SIZE } from "./pagination";
 
 export type ResultListItem = {
-  id: string;
+  resultId: string;
   mbtiType: string;
   character: { name: string; imageUrl: string };
   createdAt: string;
@@ -20,7 +20,7 @@ export type ResultListItemRow = {
 
 /** Row → whitelisted DTO, field by field. Shared by GET /results and the claim response. */
 export const toResultListItem = (row: ResultListItemRow): ResultListItem => ({
-  id: row.id,
+  resultId: row.id,
   mbtiType: row.mbtiType,
   character: { name: row.characterName, imageUrl: row.characterImageUrl },
   createdAt: row.createdAt.toISOString(),

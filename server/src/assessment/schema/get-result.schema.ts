@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { BreakdownSchema } from "./breakdown.schema";
+import { Character, House } from "./character.schema";
 
 export const GetResultParams = z.object({
   resultId: z.uuid().openapi({
@@ -22,12 +23,8 @@ export const GetResultHeaders = z.object({
 export const GetResultResponse = z
   .object({
     mbtiType: z.string().length(4),
-    character: z.object({
-      name: z.string(),
-      imageUrl: z.string(),
-      description: z.string(),
-    }),
-    house: z.string(),
+    character: Character,
+    house: House,
     goldenPair: z.string().length(4).openapi({
       description: "MBTI type code of the golden pair, e.g. ENFP",
     }),

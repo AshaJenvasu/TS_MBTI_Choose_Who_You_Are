@@ -27,7 +27,7 @@ Sharing ต้องอ่านผลของ Assessment โดยไม่ท
 - ไม่มีวันหมดอายุ และไม่มีการเพิกถอนหรือลบลิงก์
 
 ### 2) มุมมองที่แชร์เป็น Anonymous
-- SharedResultView มีแค่ `mbtiType`, `character { name, imageUrl, description }`, `house`, `goldenPair` (ชื่อและรูปเดียวกับฟิลด์ชุดนี้ใน `GET /results/{resultId}`)
+- SharedResultView มีแค่ `mbtiType`, `character { name, imageUrl, description }`, `house`, `goldenPair` (ชื่อและรูปเดียวกับฟิลด์ชุดนี้ใน `GET /results/{resultId}`) (ปรับ 2 ธ.ค. 2026 ตาม SHAPE-1: `character` เป็น `{ name, imageUrl, tagline, body }` แทน `description` ก้อนเดียว; `house` ยังอยู่ระดับบนและเป็นหนึ่งใน 4 บ้าน)
 - ไม่มี id, ชื่อ, อีเมล, คะแนน, `createdAt`, `guestToken`, `userId` หรือ `resultId`
 - `GET /share/{shareToken}` เป็น public: `createShareViewRoutes(db)` ไม่รับตัวอ่านตัวตน ไม่มี header schema และไม่มี `security` ดังนั้น credential ที่ผู้เยี่ยมชมส่งมาจะถูกเมินทั้งหมด
 - ตัวละคร join ด้วย `character.id = test_result.matched_character_id` เหมือน `GET /results/{resultId}` หน้า Share จึงแสดงตัวละครตัวเดียวกับที่เจ้าของเห็นเสมอ แม้วันหน้าการจับคู่จะไม่ผูกกับ type
@@ -43,6 +43,7 @@ Sharing ต้องอ่านผลของ Assessment โดยไม่ท
   - `createViewerReader`
   - `testResult` (ใช้อ้าง FK เท่านั้น)
   - type `SharedResultData` และ `ShareVerifiedResultId`
+  - (เพิ่ม 2 ธ.ค. 2026 ตาม SHAPE-1) `Character` และ `House` (Zod ชิ้นส่วนกลางของ response ที่ view-share อ้าง `$ref` ร่วมกับ submit และ get-by-id); `findResultAfterShareTokenCheck` คืน `character` ที่แยก `tagline`/`body` แล้ว
   - มีเทสล็อกรายการ export (`server/src/assessment/public/public.test.ts`)
 - Sharing ไม่ import identity (กฎ `sharing-not-to-identity`):
   - route factory รับฟังก์ชันอ่านตัวตน (`ReadViewer` ซึ่งนิยามใน Sharing)

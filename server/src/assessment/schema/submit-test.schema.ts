@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { QUESTIONS } from "../services/question-bank";
 import { BreakdownSchema } from "./breakdown.schema";
+import { Character, House } from "./character.schema";
 
 const QUESTION_IDS = new Set(QUESTIONS.map((q) => q.id));
 
@@ -65,13 +66,9 @@ export const SubmitTestResponse = z
         "Set for guests only; null when signed in (the result is stored under the session user)",
     }),
     mbtiType: z.string().length(4),
-    character: z.object({
-      name: z.string(),
-      house: z.string(),
-      imageUrl: z.string(),
-      description: z.string(),
-    }),
-    goldenPairType: z.string().length(4),
+    character: Character,
+    house: House,
+    goldenPair: z.string().length(4),
     breakdown: BreakdownSchema,
   })
   .openapi("SubmitTestResponse");
