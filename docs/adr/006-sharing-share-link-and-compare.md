@@ -65,7 +65,7 @@ mutation ยืนยันว่าชั้น 1 กับชั้น 2 ก�
 ### 6) CompatibilityLabel (compare)
 - 5 รหัส ตัดสินตามลำดับ: `SAME_TYPE` → `GOLDEN_PAIR` → ตาราง `mbti_type_compatibility` (`COMPATIBLE` / `CHALLENGING`) → `NEUTRAL`
 - เป็นฟังก์ชัน pure `compatibilityLabel(myType, theirType, facts)` ที่ `server/src/sharing/services/compatibility-label.ts` เพราะ label เป็นภาษาของ Sharing ส่วน Assessment ส่งแค่ข้อมูลดิบผ่าน `findTypePairFacts` (1 query: `mbti_type_info` left join `mbti_type_compatibility`)
-- ล็อกจาก seed (`server/src/compatibility-label.test.ts`) ว่าครบ 256 คู่ได้ `SAME_TYPE` 16, `GOLDEN_PAIR` 16, `COMPATIBLE` 32, `CHALLENGING` 64, `NEUTRAL` 128 และสมมาตรทุกคู่
+- ล็อกจาก seed (`server/src/compatibility-label.test.ts`) ว่าครบ 256 คู่ได้ `SAME_TYPE` 16, `GOLDEN_PAIR` 16, `COMPATIBLE` 16, `CHALLENGING` 64, `NEUTRAL` 144 และสมมาตรทุกคู่ (ปรับ 2 ธ.ค. 2026 ตาม CONTENT-1 (เดิม 32/128))
 - `myType` มาจากผลที่ผู้ถามพิสูจน์ได้ว่าเป็นเจ้าของ ส่วน `theirType` มาจากผลของลิงก์ ไม่รับ type จาก client
 
 ### 7) ลำดับ validation ตามเฟรมเวิร์ก
