@@ -13,6 +13,7 @@ import {
   stubGoogleTokenEndpoint,
   TEST_AUTH_CONFIG,
 } from "../../identity/testing/fake-google";
+import { CHARACTERS, MBTI_TYPES } from "../repositories/seed-data";
 import * as publicApi from "./index";
 import {
   createViewerReader,
@@ -149,15 +150,19 @@ describe("assessment public — S2 findResultAfterShareTokenCheck (no owner chec
 
     const found = await findResultAfterShareTokenCheck(db, asShareVerified(mine.id));
 
+    // Expected values come from the seed (one source); the wording itself is pinned by
+    // assessment/repositories/content-lock.test.ts.
+    const enfpType = MBTI_TYPES.find((t) => t.typeCode === "ENFP")!;
+    const enfpCharacter = CHARACTERS.find((c) => c.mbtiType === "ENFP")!;
     expect(found).toEqual({
       mbtiType: "ENFP",
       character: {
-        name: "Type ENFP Placeholder",
-        imageUrl: "/placeholder/enfp.png",
-        description: "Type ENFP Placeholder description",
+        name: enfpCharacter.name,
+        imageUrl: enfpCharacter.imageUrl,
+        description: enfpCharacter.description,
       },
-      house: "House ENFP Placeholder",
-      goldenPair: "INFJ",
+      house: enfpType.house,
+      goldenPair: enfpType.goldenPairType,
     });
     // Nothing about the owner, the row id, the scores or the date, even before the ACL.
     expect(Object.keys(found ?? {}).sort()).toEqual([
@@ -178,7 +183,8 @@ describe("assessment public — S2 findResultAfterShareTokenCheck (no owner chec
 describe("assessment public — S3 findTypePairFacts (reference data of the test database)", () => {
   it.each([
     ["golden pair, no table row", "ENFP", "INFJ", { goldenPair: "INFJ", kind: null }],
-    ["compatible row", "ENFP", "INFP", { goldenPair: "INFJ", kind: "compatible" }],
+    ["compatible row (silver pair)", "ENFP", "INTJ", { goldenPair: "INFJ", kind: "compatible" }],
+    ["old compatible pair, now no row", "ENFP", "INFP", { goldenPair: "INFJ", kind: null }],
     ["challenging row", "ENFP", "ISTJ", { goldenPair: "INFJ", kind: "challenging" }],
     ["no row (neutral)", "ENFP", "ENTP", { goldenPair: "INFJ", kind: null }],
     ["same type, no row", "ENFP", "ENFP", { goldenPair: "INFJ", kind: null }],

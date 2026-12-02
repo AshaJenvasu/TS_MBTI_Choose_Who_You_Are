@@ -34,9 +34,9 @@ let googleUser: GoogleProfile = ALICE;
 
 const OWNER_TOKEN = "33333333-3333-4333-8333-333333333333";
 const OTHER_TOKEN = "44444444-4444-4444-8444-444444444444";
-const COMPATIBILITY_ROWS = 96; // whole mbti_type_compatibility table (seed)
+const COMPATIBILITY_ROWS = 80; // whole mbti_type_compatibility table (seed)
 
-const keyOf = (type: string) => `type-compat:v1:${type}`;
+const keyOf = (type: string) => `type-compat:v2:${type}`;
 
 async function signInAs(who: GoogleProfile) {
   googleUser = who;
@@ -250,7 +250,7 @@ describe("CACHE-1 T6 — no user data in cache keys or values", () => {
     for (const secret of [guestId, userResultId, OWNER_TOKEN, alice.userId]) {
       expect(everything).not.toContain(secret);
     }
-    for (const key of store.keys()) expect(key).toMatch(/^type-compat:v1:[EI][SN][TF][JP]$/);
+    for (const key of store.keys()) expect(key).toMatch(/^type-compat:v2:[EI][SN][TF][JP]$/);
   });
 });
 

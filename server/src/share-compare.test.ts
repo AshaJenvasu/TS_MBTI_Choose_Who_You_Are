@@ -119,9 +119,10 @@ const fakeSession = () => {
 describe("GET /share/:shareToken/compare — AC1 owner compares", () => {
   it.each([
     ["GOLDEN_PAIR", "ENFP", "INFJ"],
-    ["COMPATIBLE", "ENFP", "INFP"],
+    ["COMPATIBLE", "ENFP", "INTJ"], // silver pair: N kept, E/I + T/F + J/P flipped
     ["CHALLENGING", "ENFP", "ISTJ"],
     ["NEUTRAL", "ENFP", "ENTP"],
+    ["NEUTRAL", "ENFP", "INFP"], // was COMPATIBLE under the placeholder rule
   ])(
     "guest token: %s (%s vs %s) → 200 { label, myType, theirType }",
     async (label, mine, theirs) => {

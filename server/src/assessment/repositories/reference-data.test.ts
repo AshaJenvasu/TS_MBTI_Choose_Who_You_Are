@@ -98,20 +98,20 @@ describe("MbtiTypeCompatibility reference data", () => {
     expect(kinds.map((k) => k.kind)).toEqual(["challenging", "compatible"]);
   });
 
-  it("has exactly 96 rows: 32 compatible + 64 challenging", async () => {
+  it("has exactly 80 rows: 16 compatible (silver pairs) + 64 challenging", async () => {
     const [r] = await rows<{ total: number; compat: number; chall: number }>(
       `select count(*)::int as total,
               count(*) filter (where kind = 'compatible')::int as compat,
               count(*) filter (where kind = 'challenging')::int as chall
        from mbti_type_compatibility`,
     );
-    expect(r).toEqual({ total: 96, compat: 32, chall: 64 });
+    expect(r).toEqual({ total: 80, compat: 16, chall: 64 });
   });
 
   it("stores sample pairs in both directions", async () => {
     const samples = [
-      ["INFJ", "INFP", "compatible"],
-      ["INFP", "INFJ", "compatible"],
+      ["INFJ", "ENTP", "compatible"],
+      ["ENTP", "INFJ", "compatible"],
       ["INFJ", "ISTP", "challenging"],
       ["ISTP", "INFJ", "challenging"],
     ];
@@ -148,15 +148,44 @@ describe("MbtiTypeCompatibility reference data", () => {
     expect(missingReverse).toEqual([]);
   });
 
-  it("every type has at least one compatible and one challenging type", async () => {
-    const lacking = await rows(
-      `select i.type_code from mbti_type_info i
-       where not exists (select 1 from mbti_type_compatibility c
-                         where c.type_code = i.type_code and c.kind = 'compatible')
-          or not exists (select 1 from mbti_type_compatibility c
-                         where c.type_code = i.type_code and c.kind = 'challenging')`,
+  it("every type has exactly 1 compatible (its silver pair) and 4 challenging types", async () => {
+    const wrong = await rows(
+      `select i.type_code,
+              count(*) filter (where c.kind = 'compatible')::int as compat,
+              count(*) filter (where c.kind = 'challenging')::int as chall
+       from mbti_type_info i
+       left join mbti_type_compatibility c on c.type_code = i.type_code
+       group by i.type_code
+       having count(*) filter (where c.kind = 'compatible') <> 1
+           or count(*) filter (where c.kind = 'challenging') <> 4`,
     );
-    expect(lacking).toEqual([]);
+    expect(wrong).toEqual([]);
+  });
+
+  it("compatible = silver pair: N/S kept, E/I and T/F and J/P all flipped", async () => {
+    const rowsOfKind = await rows<{ type_code: string; other_type: string }>(
+      `select type_code, other_type from mbti_type_compatibility where kind = 'compatible'`,
+    );
+    expect(rowsOfKind).toHaveLength(16);
+    const notSilver = rowsOfKind.filter(
+      (r) =>
+        r.type_code[1] !== r.other_type[1] ||
+        r.type_code[0] === r.other_type[0] ||
+        r.type_code[2] === r.other_type[2] ||
+        r.type_code[3] === r.other_type[3],
+    );
+    expect(notSilver).toEqual([]);
+  });
+
+  it("challenging = N/S differs and T/F differs", async () => {
+    const rowsOfKind = await rows<{ type_code: string; other_type: string }>(
+      `select type_code, other_type from mbti_type_compatibility where kind = 'challenging'`,
+    );
+    expect(rowsOfKind).toHaveLength(64);
+    const notChallenging = rowsOfKind.filter(
+      (r) => r.type_code[1] === r.other_type[1] || r.type_code[2] === r.other_type[2],
+    );
+    expect(notChallenging).toEqual([]);
   });
 });
 
@@ -185,15 +214,15 @@ async function insertCompatibilityThenRollback(
 
 describe("MbtiTypeCompatibility constraints (Hardening H1)", () => {
   it("one pair holds one kind only: same pair with the other kind → 23505", async () => {
-    // INFJ → INFP is seeded as compatible.
+    // INFJ → ENTP (silver pair) is seeded as compatible.
     await expect(
-      insertCompatibilityThenRollback("INFJ", "INFP", "challenging"),
+      insertCompatibilityThenRollback("INFJ", "ENTP", "challenging"),
     ).rejects.toMatchObject({ code: "23505" });
   });
 
   it("an exact duplicate row is still rejected → 23505", async () => {
     await expect(
-      insertCompatibilityThenRollback("INFJ", "INFP", "compatible"),
+      insertCompatibilityThenRollback("INFJ", "ENTP", "compatible"),
     ).rejects.toMatchObject({ code: "23505" });
   });
 

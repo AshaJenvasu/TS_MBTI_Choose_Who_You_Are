@@ -3,7 +3,7 @@ import { CHARACTERS, COMPATIBILITY, MBTI_TYPES } from "./seed-data";
 import { character, mbtiTypeCompatibility, mbtiTypeInfo } from "./schema";
 
 /**
- * Inserts the reference data (16 types, 16 characters, 96 compatibility rows).
+ * Inserts the reference data (16 types, 16 characters, 80 compatibility rows).
  * No side effects beyond the inserts: the caller owns the connection (opens and closes it).
  * Idempotent: onConflictDoNothing, so running it again adds nothing. No transaction.
  * Used by `bun run db:seed` (seed.ts) and by the test global setup.

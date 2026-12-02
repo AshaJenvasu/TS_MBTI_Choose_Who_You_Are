@@ -5,7 +5,7 @@ import { z } from "zod";
  * mbti_type_compatibility changes: new keys make every old cached value unreachable.
  * This is the main invalidation mechanism.
  */
-const COMPAT_CACHE_KEY_VERSION = "v1";
+const COMPAT_CACHE_KEY_VERSION = "v2";
 
 /**
  * 24 h. Only a safety net for a forgotten version bump (old values expire within a day),

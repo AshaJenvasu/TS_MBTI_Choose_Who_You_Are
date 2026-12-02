@@ -4,6 +4,7 @@
 import pg from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, OPENAPI_CONFIG } from "./app";
+import { CHARACTERS } from "./assessment/repositories/seed-data";
 import { createDb } from "./db/client";
 import { clearTestData } from "./db/testing/test-database";
 import { testDatabaseUrl } from "./db/testing/test-db-url";
@@ -165,7 +166,7 @@ describe("GET /share/:shareToken — AC1 the character is the result's matched c
     )) as { mbtiType: string; character: { name: string } };
     // The setup really is mismatched: the owner sees ISTJ's character on an ENFP result.
     expect(own.mbtiType).toBe("ENFP");
-    expect(own.character.name).toBe("Type ISTJ Placeholder");
+    expect(own.character.name).toBe(CHARACTERS.find((c) => c.mbtiType === "ISTJ")!.name);
 
     const res = await view(shareToken);
 
