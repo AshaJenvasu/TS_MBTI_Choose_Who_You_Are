@@ -8,7 +8,7 @@ const validBody = {
 };
 
 const post = (app: ReturnType<typeof createApp>, body: unknown) =>
-  app.request("/test/submit", {
+  app.request("/api/test/submit", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),

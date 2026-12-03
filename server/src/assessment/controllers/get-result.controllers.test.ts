@@ -57,7 +57,7 @@ async function insertResult(
 }
 
 const get = (resultId: string, guestToken?: string) =>
-  app.request(`/results/${resultId}`, {
+  app.request(`/api/results/${resultId}`, {
     headers: guestToken === undefined ? {} : { "X-Guest-Token": guestToken },
   });
 
@@ -95,7 +95,7 @@ const getAs = (resultId: string, opts: { jar?: CookieJar; guestToken?: string })
   const headers: Record<string, string> = {};
   if (opts.jar) headers.Cookie = opts.jar.header();
   if (opts.guestToken !== undefined) headers["X-Guest-Token"] = opts.guestToken;
-  return app.request(`/results/${resultId}`, { headers });
+  return app.request(`/api/results/${resultId}`, { headers });
 };
 
 beforeEach(async () => {
@@ -175,7 +175,7 @@ describe("GET /results/:resultId — AC1 owner sees the result", () => {
   it("works for a result just created through POST /test/submit", async () => {
     const answers = QUESTIONS.map((q) => ({ questionId: q.id, value: 3 }));
     const created = await (
-      await app.request("/test/submit", {
+      await app.request("/api/test/submit", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ answers }),
@@ -372,7 +372,7 @@ describe("GET /results/:resultId — A3 signed-in owner (session, no X-Guest-Tok
     const bob = await signInAs(BOB);
     const bobsResult = await insertResult(null, "ESTJ", bob.userId);
 
-    const res = await app.request(`/results/${bobsResult}?userId=${bob.userId}`, {
+    const res = await app.request(`/api/results/${bobsResult}?userId=${bob.userId}`, {
       headers: { Cookie: alice.jar.header(), "X-User-Id": bob.userId },
     });
 
@@ -383,7 +383,7 @@ describe("GET /results/:resultId — A3 signed-in owner (session, no X-Guest-Tok
     const alice = await signInAs(ALICE);
     const answers = QUESTIONS.map((q) => ({ questionId: q.id, value: 3 }));
     const created = await (
-      await app.request("/test/submit", {
+      await app.request("/api/test/submit", {
         method: "POST",
         headers: { "content-type": "application/json", Cookie: alice.jar.header() },
         body: JSON.stringify({ answers }),
@@ -436,7 +436,7 @@ describe("GET /results/:resultId — A3 no usable credential", () => {
 
 describe("GET /results/:resultId — OpenAPI document", () => {
   const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-  const op = doc.paths["/results/{resultId}"]?.get as any;
+  const op = doc.paths["/api/results/{resultId}"]?.get as any;
 
   it("describes GET /results/{resultId} with 200, 400, 404 and 500", () => {
     expect(op).toBeDefined();

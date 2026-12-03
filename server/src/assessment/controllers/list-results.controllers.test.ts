@@ -115,11 +115,11 @@ async function idsInDbOrder(userId: string) {
 }
 
 const list = (jar?: CookieJar) =>
-  app.request("/results", jar ? { headers: { Cookie: jar.header() } } : {});
+  app.request("/api/results", jar ? { headers: { Cookie: jar.header() } } : {});
 
 /** GET /results with a raw query string (e.g. "?page=2"), so odd values reach the server as typed. */
 const listQuery = (query: string, jar?: CookieJar) =>
-  app.request(`/results${query}`, jar ? { headers: { Cookie: jar.header() } } : {});
+  app.request(`/api/results${query}`, jar ? { headers: { Cookie: jar.header() } } : {});
 
 type Item = { resultId: string; mbtiType: string; character: object; createdAt: string };
 type Page = { items: Item[]; page: number; pageSize: number; total: number; totalPages: number };
@@ -241,7 +241,7 @@ describe("GET /results — AC4 BOLA: only the session user's results", () => {
       createdAt: "2026-01-03T00:00:00Z",
     });
 
-    const res = await app.request(`/results?userId=${bob.userId}&user_id=${bob.userId}`, {
+    const res = await app.request(`/api/results?userId=${bob.userId}&user_id=${bob.userId}`, {
       headers: { Cookie: alice.jar.header(), "X-User-Id": bob.userId },
     });
 
@@ -277,7 +277,7 @@ describe("GET /results — OpenAPI", () => {
   const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
 
   it("documents 200, 400, 401 and 500 behind the session cookie, with only the page query param", () => {
-    const op = doc.paths?.["/results"]?.get;
+    const op = doc.paths?.["/api/results"]?.get;
     expect(Object.keys(op?.responses ?? {}).sort()).toEqual(["200", "400", "401", "500"]);
     expect(op?.security).toEqual([{ sessionCookie: [] }]);
     const params = (op?.parameters ?? []) as { in: string; name: string }[];
@@ -302,7 +302,7 @@ describe("GET /results — OpenAPI", () => {
   });
 
   it("GET /results/{resultId} (guest token) is still documented", () => {
-    expect(doc.paths?.["/results/{resultId}"]?.get).toBeDefined();
+    expect(doc.paths?.["/api/results/{resultId}"]?.get).toBeDefined();
   });
 });
 
@@ -501,7 +501,7 @@ describe("GET /results — C1 AC10 BOLA: total and items are the session user's 
 
 describe("GET /results — C1 AC11 OpenAPI contract", () => {
   const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-  const op = doc.paths?.["/results"]?.get as any;
+  const op = doc.paths?.["/api/results"]?.get as any;
   const schemas = (doc.components?.schemas ?? {}) as Record<string, any>;
   /** Follows a `$ref` into components.schemas (or returns the inline schema). */
   const resolve = (s: any): any =>
@@ -547,7 +547,7 @@ describe("GET /results — C1 AC11 OpenAPI contract", () => {
   });
 
   it("POST /results/{resultId}/claim still answers 200 with a single ResultListItem", () => {
-    const claim = doc.paths?.["/results/{resultId}/claim"]?.post as any;
+    const claim = doc.paths?.["/api/results/{resultId}/claim"]?.post as any;
     expect(claim?.responses?.["200"]?.content?.["application/json"]?.schema).toEqual({
       $ref: "#/components/schemas/ResultListItem",
     });

@@ -6,7 +6,7 @@ import { expect, vi } from "vitest";
 import type { AuthConfig } from "../auth";
 
 export const BASE = "http://localhost:8787";
-export const PAGE = "/dev/auth-test";
+export const PAGE = "/api/dev/auth-test";
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 
 export const TEST_AUTH_CONFIG: AuthConfig = {

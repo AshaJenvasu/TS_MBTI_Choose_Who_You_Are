@@ -30,3 +30,13 @@
 - อัปเดต `.claude/CLAUDE.md` (CURRENT FEATURE, หัวข้อ Auth endpoints) ตามที่ผู้ใช้สั่ง
 - ค้าง: ผู้ใช้ลอง sign-in กับ Google จริงที่ `/dev/auth-test` (sign in, get session, sign out)
 - ถัดไป: ตัดสินใจ 4-2 (`GET /questions`) และ CORS/origin ของหน้าบ้าน
+
+### รอบ origin เดียว + /api + questions (session เดียวกัน, 2026-12-03)
+- กลุ่มสองก่อนหน้า commit แล้ว (`2bc9679`)
+- เสร็จ: ย้ายทุก route ไป `/api`, ล็อกไม่มี CORS, `GET /api/questions`, ADR-007 · `verify` เขียว (38 ไฟล์ 630 เทส) · **ยังไม่ commit**
+- contract เปลี่ยน: path เดิมได้ 404; route dev อยู่ที่ `/api/doc`, `/api/scalar`, `/api/dev/auth-test`
+- mutation (คืนแล้ว): ถอด `requireAuth` ของ `GET /api/results` → `api-prefix.test.ts` แดง (500 แทน 401); ใส่ `cors()` → `no-cors.test.ts` แดง 18 เคส
+- **หนี้ (บล็อก deploy):** ข้อความคำถามจริง 24 ข้อ ตอนนี้เป็น `Placeholder question N` เป็นขั้นแยก ต้องถามผู้ใช้ก่อนเริ่ม
+- **หนี้ของกลุ่ม 3 (rate limit):** ต้องอ่าน IP จริงหลัง proxy เชื่อเฉพาะ header ที่ proxy ตั้ง และตั้ง `advanced.ipAddress` ของ Better Auth ด้วย
+- ค้าง: ผู้ใช้ลอง Google sign-in จริงที่ `/api/dev/auth-test`
+- ถัดไป: กลุ่มก่อน deploy (8-1, 2-1, 7-1, 3-2)

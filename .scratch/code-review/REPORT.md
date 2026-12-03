@@ -419,3 +419,12 @@
 `bun run verify` เขียว: 35 ไฟล์ 579 เทส ยังไม่ได้ทดลอง sign-in กับ Google จริงหลังแก้
 
 เหลือของ 3-1: `POST /api/auth/sign-in/social` แบบส่ง `idToken` ยังคืน session token ใน body แต่เป็นของคนที่ถือ Google ID token นั้นเอง ไม่ใช่ของผู้ใช้ที่ login อยู่ (วิเคราะห์จากพฤติกรรมของ library ยังไม่ได้ทดสอบ)
+
+## สถานะการแก้ (2026-12-03): 4-2, 7-5 และ prefix `/api` ยังไม่ commit
+
+| ID | สถานะ | แก้ที่ | หลักฐาน |
+|---|---|---|---|
+| 7-5 | ตัดสินแล้ว: origin เดียว ไม่เปิด CORS | ADR-007, `API_BASE` ใน `src/app.ts`, `src/dev-routes.ts` | `src/api-prefix.test.ts`, `src/no-cors.test.ts` |
+| 4-2 | แก้บางส่วน: มี `GET /api/questions` แล้ว **ข้อความจริงยังไม่ได้เขียน** | `list-questions.controllers.ts`, `question-bank.ts` | `list-questions.controllers.test.ts` |
+
+`bun run verify` เขียว: 38 ไฟล์ 630 เทส · path ในหัวข้อก่อนหน้านี้ของรายงานเป็น path ก่อนย้ายไป `/api`

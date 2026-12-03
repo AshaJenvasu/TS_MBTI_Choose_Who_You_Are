@@ -92,7 +92,7 @@ const view = (shareToken: string, opts: { jar?: CookieJar; token?: string } = {}
   const headers: Record<string, string> = {};
   if (opts.jar) headers.Cookie = opts.jar.header();
   if (opts.token !== undefined) headers["X-Guest-Token"] = opts.token;
-  return app.request(`/share/${shareToken}`, { headers });
+  return app.request(`/api/share/${shareToken}`, { headers });
 };
 
 /** JSON when the body is JSON, the raw text otherwise (so a wrong body fails on toEqual). */
@@ -110,7 +110,7 @@ describe("GET /share/:shareToken — AC1 valid token", () => {
     const guest = await insertResult();
     const shareToken = await insertShareLink(guest.id);
     const own = (await bodyOf(
-      await app.request(`/results/${guest.id}`, {
+      await app.request(`/api/results/${guest.id}`, {
         headers: { "X-Guest-Token": guest.guest_token! },
       }),
     )) as Record<string, unknown>;
@@ -160,7 +160,7 @@ describe("GET /share/:shareToken — AC1 the character is the result's matched c
     const result = rows[0]!;
     const shareToken = await insertShareLink(result.id);
     const own = (await bodyOf(
-      await app.request(`/results/${result.id}`, {
+      await app.request(`/api/results/${result.id}`, {
         headers: { "X-Guest-Token": result.guest_token },
       }),
     )) as { mbtiType: string; character: { name: string } };
@@ -247,7 +247,7 @@ describe("GET /share/:shareToken — AC6 the link still works after the result i
     expect(before.status).toBe(200);
     const beforeText = await before.text();
 
-    const claimed = await app.request(`/results/${guest.id}/claim`, {
+    const claimed = await app.request(`/api/results/${guest.id}/claim`, {
       method: "POST",
       headers: { Cookie: alice.jar.header(), "X-Guest-Token": guest.guest_token! },
     });
@@ -269,7 +269,7 @@ describe("GET /share/:shareToken — AC6 the link still works after the result i
 describe("GET /share/:shareToken — OpenAPI", () => {
   it("is documented as public (no security requirement) with 200/400/404 and the allowlisted 200 schema", () => {
     const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-    const op = doc.paths?.["/share/{shareToken}"]?.get;
+    const op = doc.paths?.["/api/share/{shareToken}"]?.get;
 
     expect(op).toBeDefined();
     expect(doc.security).toBeUndefined();

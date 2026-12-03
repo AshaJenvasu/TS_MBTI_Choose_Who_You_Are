@@ -114,7 +114,7 @@ const share = (body: unknown, opts: ShareOpts = {}) => {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (opts.jar) headers.Cookie = opts.jar.header();
   if (opts.token !== undefined) headers["X-Guest-Token"] = opts.token;
-  return app.request("/share", { method: "POST", headers, body: JSON.stringify(body) });
+  return app.request("/api/share", { method: "POST", headers, body: JSON.stringify(body) });
 };
 
 /** JSON when the body is JSON, the raw text otherwise (so a wrong body fails on toEqual). */
@@ -233,7 +233,7 @@ describe("POST /share — AC5 claimed guest result", () => {
     const before = (await bodyOf(await share({ resultId: guest.id }, { token: guest.token! }))) as {
       shareToken: string;
     };
-    const claimed = await app.request(`/results/${guest.id}/claim`, {
+    const claimed = await app.request(`/api/results/${guest.id}/claim`, {
       method: "POST",
       headers: { Cookie: alice.jar.header(), "X-Guest-Token": guest.token! },
     });
@@ -249,7 +249,7 @@ describe("POST /share — AC5 claimed guest result", () => {
   it("a claimed result never shared before: the owner shares it with the session → 201", async () => {
     const alice = await signInAs(ALICE);
     const guest = await insertResult();
-    await app.request(`/results/${guest.id}/claim`, {
+    await app.request(`/api/results/${guest.id}/claim`, {
       method: "POST",
       headers: { Cookie: alice.jar.header(), "X-Guest-Token": guest.token! },
     });
@@ -323,7 +323,7 @@ describe("POST /share — AC9 validation order and malformed body (behaviour loc
   it("body is not JSON → 400 in the same shape as POST /test/submit (route code + fixed message)", async () => {
     const guest = await insertResult();
 
-    const res = await app.request("/share", {
+    const res = await app.request("/api/share", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Guest-Token": guest.token! },
       body: "{not json",
@@ -338,13 +338,13 @@ describe("POST /share — AC9 validation order and malformed body (behaviour loc
 describe("POST /share — OpenAPI", () => {
   it("is documented", () => {
     const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-    expect(doc.paths?.["/share"]?.post).toBeDefined();
+    expect(doc.paths?.["/api/share"]?.post).toBeDefined();
   });
 
   it("declares the same security as GET /results/{resultId} (no token, or the session cookie)", () => {
     const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-    const expected = doc.paths?.["/results/{resultId}"]?.get?.security;
+    const expected = doc.paths?.["/api/results/{resultId}"]?.get?.security;
     expect(expected).toEqual([{}, { sessionCookie: [] }]);
-    expect(doc.paths?.["/share"]?.post?.security).toEqual(expected);
+    expect(doc.paths?.["/api/share"]?.post?.security).toEqual(expected);
   });
 });

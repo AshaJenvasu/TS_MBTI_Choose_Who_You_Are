@@ -97,7 +97,7 @@ const compare = (shareToken: string, myResultId: string | undefined, opts: Compa
   if (opts.jar) headers.Cookie = opts.jar.header();
   if (opts.token !== undefined) headers["X-Guest-Token"] = opts.token;
   const query = myResultId === undefined ? "" : `?myResultId=${encodeURIComponent(myResultId)}`;
-  return app.request(`/share/${shareToken}/compare${query}`, { headers });
+  return app.request(`/api/share/${shareToken}/compare${query}`, { headers });
 };
 
 /** JSON when the body is JSON, the raw text otherwise (so a wrong body fails on toEqual). */
@@ -310,17 +310,17 @@ describe("GET /share/:shareToken/compare — AC8 response shape", () => {
 describe("GET /share/:shareToken/compare — OpenAPI", () => {
   it("is documented with the same security as /share and 200/400/404/500", () => {
     const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-    const op = doc.paths?.["/share/{shareToken}/compare"]?.get;
+    const op = doc.paths?.["/api/share/{shareToken}/compare"]?.get;
 
     expect(op).toBeDefined();
-    expect(op?.security).toEqual(doc.paths?.["/share"]?.post?.security);
+    expect(op?.security).toEqual(doc.paths?.["/api/share"]?.post?.security);
     expect(op?.security).toEqual([{}, { sessionCookie: [] }]);
     expect(Object.keys(op?.responses ?? {}).sort()).toEqual(["200", "400", "404", "500"]);
   });
 
   it("the 200 schema has exactly label (the 5 codes), myType, theirType", () => {
     const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-    const op = doc.paths?.["/share/{shareToken}/compare"]?.get;
+    const op = doc.paths?.["/api/share/{shareToken}/compare"]?.get;
     const schema = (op?.responses?.["200"] as { content?: Record<string, { schema?: unknown }> })
       ?.content?.["application/json"]?.schema as
       | { $ref?: string; properties?: Record<string, { enum?: string[] }> }

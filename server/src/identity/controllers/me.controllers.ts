@@ -16,7 +16,7 @@ export function createMeRoutes(auth: Auth) {
 
   const meRoute = createRoute({
     method: "get",
-    path: "/api/me",
+    path: "/me",
     tags: ["Identity"],
     summary: "The signed-in user's public profile",
     security: [{ [SESSION_COOKIE_SCHEME]: [] }],

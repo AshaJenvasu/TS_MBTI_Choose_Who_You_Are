@@ -1,6 +1,6 @@
 // Dev-only manual test page for Google sign-in (Ticket 04). Mounted in src/dev.ts only,
 // never in createApp, so it cannot reach production. Not the real frontend.
-export const AUTH_TEST_PAGE_PATH = "/dev/auth-test";
+export const AUTH_TEST_PAGE_PATH = "/api/dev/auth-test";
 
 export const authTestPageHtml = `<!doctype html>
 <html lang="en">

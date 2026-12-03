@@ -101,7 +101,7 @@ function send({ path, method = "GET", headers = {}, body }: Req, jar?: CookieJar
 
 /** A POST /share request with a JSON body (S1). */
 const shareReq = (body: unknown, headers: Record<string, string> = {}): Req => ({
-  path: "/share",
+  path: "/api/share",
   method: "POST",
   headers: { "content-type": "application/json", ...headers },
   body: JSON.stringify(body),
@@ -114,55 +114,55 @@ const exactCases: ExactCase[] = [
   // GET /results/:resultId (optional session)
   [
     "GET result: resultId not a UUID (with token)",
-    () => [{ path: "/results/not-a-uuid", headers: { "X-Guest-Token": guest.token } }],
+    () => [{ path: "/api/results/not-a-uuid", headers: { "X-Guest-Token": guest.token } }],
     400,
     BAD_ID,
   ],
   [
     "GET result: X-Guest-Token empty",
-    () => [{ path: `/results/${guest.id}`, headers: { "X-Guest-Token": "" } }],
+    () => [{ path: `/api/results/${guest.id}`, headers: { "X-Guest-Token": "" } }],
     400,
     AUTH_REQUIRED,
   ],
   [
     "GET result: no token, no session",
-    () => [{ path: `/results/${guest.id}` }],
+    () => [{ path: `/api/results/${guest.id}` }],
     400,
     AUTH_REQUIRED,
   ],
   [
     "GET result: no token, invalid session cookie",
-    () => [{ path: `/results/${guest.id}` }, fakeSession()],
+    () => [{ path: `/api/results/${guest.id}` }, fakeSession()],
     400,
     AUTH_REQUIRED,
   ],
   [
     "GET result: bad resultId AND empty token (param checked first)",
-    () => [{ path: "/results/not-a-uuid", headers: { "X-Guest-Token": "" } }],
+    () => [{ path: "/api/results/not-a-uuid", headers: { "X-Guest-Token": "" } }],
     400,
     BAD_ID,
   ],
   [
     "GET result: bad resultId, no token, no session",
-    () => [{ path: "/results/not-a-uuid" }],
+    () => [{ path: "/api/results/not-a-uuid" }],
     400,
     BAD_ID,
   ],
   [
     "GET result: well-formed id that does not exist",
-    () => [{ path: `/results/${nowhere}`, headers: { "X-Guest-Token": guest.token } }],
+    () => [{ path: `/api/results/${nowhere}`, headers: { "X-Guest-Token": guest.token } }],
     404,
     NOT_FOUND,
   ],
   [
     "GET result: guest result with a wrong token",
-    () => [{ path: `/results/${guest.id}`, headers: { "X-Guest-Token": nowhere } }],
+    () => [{ path: `/api/results/${guest.id}`, headers: { "X-Guest-Token": nowhere } }],
     404,
     NOT_FOUND,
   ],
   [
     "GET result: someone else's result (Bob's, Alice's session)",
-    () => [{ path: `/results/${bobsResultId}` }, alice],
+    () => [{ path: `/api/results/${bobsResultId}` }, alice],
     404,
     NOT_FOUND,
   ],
@@ -172,7 +172,7 @@ const exactCases: ExactCase[] = [
     "POST claim: no session",
     () => [
       {
-        path: `/results/${guest.id}/claim`,
+        path: `/api/results/${guest.id}/claim`,
         method: "POST",
         headers: { "X-Guest-Token": guest.token },
       },
@@ -182,7 +182,7 @@ const exactCases: ExactCase[] = [
   ],
   [
     "POST claim: no session AND bad resultId (401 before validation)",
-    () => [{ path: "/results/not-a-uuid/claim", method: "POST" }],
+    () => [{ path: "/api/results/not-a-uuid/claim", method: "POST" }],
     401,
     UNAUTHORIZED,
   ],
@@ -190,7 +190,7 @@ const exactCases: ExactCase[] = [
     "POST claim: resultId not a UUID",
     () => [
       {
-        path: "/results/not-a-uuid/claim",
+        path: "/api/results/not-a-uuid/claim",
         method: "POST",
         headers: { "X-Guest-Token": guest.token },
       },
@@ -201,14 +201,14 @@ const exactCases: ExactCase[] = [
   ],
   [
     "POST claim: X-Guest-Token missing",
-    () => [{ path: `/results/${guest.id}/claim`, method: "POST" }, alice],
+    () => [{ path: `/api/results/${guest.id}/claim`, method: "POST" }, alice],
     400,
     AUTH_REQUIRED,
   ],
   [
     "POST claim: X-Guest-Token empty",
     () => [
-      { path: `/results/${guest.id}/claim`, method: "POST", headers: { "X-Guest-Token": "" } },
+      { path: `/api/results/${guest.id}/claim`, method: "POST", headers: { "X-Guest-Token": "" } },
       alice,
     ],
     400,
@@ -216,7 +216,7 @@ const exactCases: ExactCase[] = [
   ],
   [
     "POST claim: bad resultId AND token missing (param checked first)",
-    () => [{ path: "/results/not-a-uuid/claim", method: "POST" }, alice],
+    () => [{ path: "/api/results/not-a-uuid/claim", method: "POST" }, alice],
     400,
     BAD_ID,
   ],
@@ -224,7 +224,7 @@ const exactCases: ExactCase[] = [
     "POST claim: well-formed id that does not exist",
     () => [
       {
-        path: `/results/${nowhere}/claim`,
+        path: `/api/results/${nowhere}/claim`,
         method: "POST",
         headers: { "X-Guest-Token": guest.token },
       },
@@ -236,7 +236,11 @@ const exactCases: ExactCase[] = [
   [
     "POST claim: guest result with a wrong token",
     () => [
-      { path: `/results/${guest.id}/claim`, method: "POST", headers: { "X-Guest-Token": nowhere } },
+      {
+        path: `/api/results/${guest.id}/claim`,
+        method: "POST",
+        headers: { "X-Guest-Token": nowhere },
+      },
       alice,
     ],
     404,
@@ -246,7 +250,7 @@ const exactCases: ExactCase[] = [
     "POST claim: someone else's result (Bob's)",
     () => [
       {
-        path: `/results/${bobsResultId}/claim`,
+        path: `/api/results/${bobsResultId}/claim`,
         method: "POST",
         headers: { "X-Guest-Token": guest.token },
       },
@@ -257,22 +261,22 @@ const exactCases: ExactCase[] = [
   ],
 
   // GET /results (requireAuth first)
-  ["GET results: no session", () => [{ path: "/results" }], 401, UNAUTHORIZED],
+  ["GET results: no session", () => [{ path: "/api/results" }], 401, UNAUTHORIZED],
   [
     "GET results: no session AND bad page (401 before validation)",
-    () => [{ path: "/results?page=abc" }],
+    () => [{ path: "/api/results?page=abc" }],
     401,
     UNAUTHORIZED,
   ],
   [
     "GET results: invalid session cookie",
-    () => [{ path: "/results" }, fakeSession()],
+    () => [{ path: "/api/results" }, fakeSession()],
     401,
     UNAUTHORIZED,
   ],
-  ["GET results: page=abc", () => [{ path: "/results?page=abc" }, alice], 400, BAD_PAGE],
-  ["GET results: page=0", () => [{ path: "/results?page=0" }, alice], 400, BAD_PAGE],
-  ["GET results: page=1001", () => [{ path: "/results?page=1001" }, bob], 400, BAD_PAGE],
+  ["GET results: page=abc", () => [{ path: "/api/results?page=abc" }, alice], 400, BAD_PAGE],
+  ["GET results: page=0", () => [{ path: "/api/results?page=0" }, alice], 400, BAD_PAGE],
+  ["GET results: page=1001", () => [{ path: "/api/results?page=1001" }, bob], 400, BAD_PAGE],
 
   // GET /api/me (requireAuth)
   ["GET me: no session", () => [{ path: "/api/me" }], 401, UNAUTHORIZED],
@@ -283,7 +287,7 @@ const exactCases: ExactCase[] = [
     "POST submit: malformed JSON",
     () => [
       {
-        path: "/test/submit",
+        path: "/api/test/submit",
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{ not json",
@@ -295,7 +299,7 @@ const exactCases: ExactCase[] = [
   [
     "POST submit: empty body with a JSON content-type",
     () => [
-      { path: "/test/submit", method: "POST", headers: { "content-type": "application/json" } },
+      { path: "/api/test/submit", method: "POST", headers: { "content-type": "application/json" } },
     ],
     400,
     BAD_JSON,
@@ -318,7 +322,7 @@ const exactCases: ExactCase[] = [
     "POST share: malformed JSON",
     () => [
       {
-        path: "/share",
+        path: "/api/share",
         method: "POST",
         headers: { "content-type": "application/json", "X-Guest-Token": guest.token },
         body: "{ not json",
@@ -331,7 +335,7 @@ const exactCases: ExactCase[] = [
     "POST share: empty body with a JSON content-type",
     () => [
       {
-        path: "/share",
+        path: "/api/share",
         method: "POST",
         headers: { "content-type": "application/json", "X-Guest-Token": guest.token },
       },
@@ -400,7 +404,7 @@ describe("H4 regression net — exact status and body (messages we write)", () =
 });
 
 const json = (body: unknown): Req => ({
-  path: "/test/submit",
+  path: "/api/test/submit",
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify(body),
@@ -463,25 +467,25 @@ describe("H4 regression net — GET /share/:shareToken (exact status and body)",
   const cases: ExactCase[] = [
     [
       "GET share: shareToken not a UUID",
-      () => [{ path: "/share/not-a-uuid" }],
+      () => [{ path: "/api/share/not-a-uuid" }],
       400,
       INVALID_SHARE_TOKEN,
     ],
     [
       "GET share: shareToken not a UUID, with a guest token and a session (ignored)",
-      () => [{ path: "/share/not-a-uuid", headers: { "X-Guest-Token": guest.token } }, alice],
+      () => [{ path: "/api/share/not-a-uuid", headers: { "X-Guest-Token": guest.token } }, alice],
       400,
       INVALID_SHARE_TOKEN,
     ],
     [
       "GET share: well-formed token that is no link",
-      () => [{ path: `/share/${nowhere}` }],
+      () => [{ path: `/api/share/${nowhere}` }],
       404,
       SHARE_NOT_FOUND,
     ],
     [
       "GET share: a result id is not a share token",
-      () => [{ path: `/share/${guest.id}` }],
+      () => [{ path: `/api/share/${guest.id}` }],
       404,
       SHARE_NOT_FOUND,
     ],
@@ -515,7 +519,7 @@ describe("H4 regression net — GET /share/:shareToken/compare (exact status and
   });
 
   const cmp = (token: string, myResultId?: string) =>
-    `/share/${token}/compare${myResultId === undefined ? "" : `?myResultId=${myResultId}`}`;
+    `/api/share/${token}/compare${myResultId === undefined ? "" : `?myResultId=${myResultId}`}`;
 
   const cases: ExactCase[] = [
     [

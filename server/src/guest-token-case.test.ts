@@ -18,7 +18,7 @@ let upper: string;
 
 beforeAll(async () => {
   await clearTestData(pool);
-  const res = await app.request("/test/submit", {
+  const res = await app.request("/api/test/submit", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ answers: QUESTIONS.map((q) => ({ questionId: q.id, value: 4 })) }),
@@ -39,9 +39,9 @@ describe("an upper-case X-Guest-Token is the same token", () => {
   it("GET /results/:resultId, POST /share and compare all accept it", async () => {
     const headers = { "x-guest-token": upper };
 
-    expect((await app.request(`/results/${resultId}`, { headers })).status).toBe(200);
+    expect((await app.request(`/api/results/${resultId}`, { headers })).status).toBe(200);
 
-    const share = await app.request("/share", {
+    const share = await app.request("/api/share", {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ resultId }),
@@ -49,7 +49,7 @@ describe("an upper-case X-Guest-Token is the same token", () => {
     expect(share.status).toBe(201);
     const { shareToken } = (await share.json()) as { shareToken: string };
 
-    const compare = await app.request(`/share/${shareToken}/compare?myResultId=${resultId}`, {
+    const compare = await app.request(`/api/share/${shareToken}/compare?myResultId=${resultId}`, {
       headers,
     });
     expect(compare.status).toBe(200);
@@ -58,6 +58,6 @@ describe("an upper-case X-Guest-Token is the same token", () => {
   it("a different token is still refused", async () => {
     const headers = { "x-guest-token": crypto.randomUUID().toUpperCase() };
 
-    expect((await app.request(`/results/${resultId}`, { headers })).status).toBe(404);
+    expect((await app.request(`/api/results/${resultId}`, { headers })).status).toBe(404);
   });
 });

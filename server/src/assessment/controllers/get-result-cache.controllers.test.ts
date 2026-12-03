@@ -72,7 +72,7 @@ const get = (
   const headers: Record<string, string> = {};
   if (as.guestToken !== undefined) headers["X-Guest-Token"] = as.guestToken;
   if (as.cookie !== undefined) headers.Cookie = as.cookie;
-  return app.request(`/results/${resultId}`, { headers });
+  return app.request(`/api/results/${resultId}`, { headers });
 };
 
 /** Compatibility rows of one type, read with raw SQL (independent of the repository). */

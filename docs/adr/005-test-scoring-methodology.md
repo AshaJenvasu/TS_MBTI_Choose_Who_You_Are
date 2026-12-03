@@ -45,3 +45,7 @@ Ticket 2 (`POST /test/submit`) ใช้ scoring แบบ placeholder: 20 ค�
 - ยอมรับเป็นข้อแลกเปลี่ยน เพราะเป็นแบบทดสอบเพื่อความบันเทิง ถ้าต้องการลด bias จริงต้องเปลี่ยนเป็น 3:3 และออกแบบ tie-break ใหม่ (ยังไม่ทำ)
 - ข้อความเดิมที่ระบุว่ายังไม่มี percentage breakdown ล้าสมัยแล้ว (เพิ่มใน Ticket 5)
 - แบบทดสอบนี้ไม่ได้ผ่านการ validate ทางจิตวิทยา
+
+## หมายเหตุอัปเดต (2026-12-03)
+- path ในเอกสารนี้ย้ายไปอยู่ใต้ `/api` แล้ว (`POST /api/test/submit`) ดู ADR-007
+- เพิ่ม `GET /api/questions` ส่งเฉพาะ `id` และ `text` ข้อความเป็น `Placeholder question N` จนกว่าจะถึง content stage

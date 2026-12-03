@@ -77,7 +77,7 @@ const claim = (resultId: string, opts: { jar?: CookieJar; token?: string } = {})
   const headers: Record<string, string> = {};
   if (opts.jar) headers.Cookie = opts.jar.header();
   if (opts.token !== undefined) headers["X-Guest-Token"] = opts.token;
-  return app.request(`/results/${resultId}/claim`, { method: "POST", headers });
+  return app.request(`/api/results/${resultId}/claim`, { method: "POST", headers });
 };
 
 const nowhere = () => crypto.randomUUID();
@@ -96,7 +96,7 @@ describe("POST /results/:resultId/claim — AC1 claim succeeds", () => {
     expect(body.resultId).toBe(guest.id);
     expect(body.mbtiType).toBe("ENFP");
 
-    const list = await app.request("/results", { headers: { Cookie: alice.jar.header() } });
+    const list = await app.request("/api/results", { headers: { Cookie: alice.jar.header() } });
     expect(((await list.json()) as { items: unknown[] }).items).toEqual([body]);
   });
 });
@@ -201,7 +201,7 @@ describe("POST /results/:resultId/claim — AC7 the owner opens the claimed resu
     const guest = await insertGuestResult("ISTJ");
     await claim(guest.id, { jar: alice.jar, token: guest.token });
 
-    const res = await app.request(`/results/${guest.id}`, {
+    const res = await app.request(`/api/results/${guest.id}`, {
       headers: { Cookie: alice.jar.header() },
     });
 
@@ -228,6 +228,6 @@ describe("POST /results/:resultId/claim — bad input, same as GET /results/:res
 describe("POST /results/:resultId/claim — OpenAPI", () => {
   it("is documented", () => {
     const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
-    expect(doc.paths?.["/results/{resultId}/claim"]?.post).toBeDefined();
+    expect(doc.paths?.["/api/results/{resultId}/claim"]?.post).toBeDefined();
   });
 });

@@ -27,9 +27,9 @@ describe("body size limit", () => {
   });
 
   const paths = [
-    "/test/submit",
-    "/share",
-    "/results/00000000-0000-4000-8000-000000000000/claim",
+    "/api/test/submit",
+    "/api/share",
+    "/api/results/00000000-0000-4000-8000-000000000000/claim",
     "/api/auth/sign-in/social",
   ];
 
@@ -60,7 +60,7 @@ describe("body size limit", () => {
   });
 
   it("exactly at the limit still reaches the route's validator (400, not 413)", async () => {
-    const res = await app.request("/test/submit", {
+    const res = await app.request("/api/test/submit", {
       method: "POST",
       headers: JSON_TYPE,
       body: jsonOfSize(MAX_BODY_BYTES),
@@ -72,7 +72,7 @@ describe("body size limit", () => {
 });
 
 describe("415 in the one error shape", () => {
-  const cases = ["/test/submit", "/share"].flatMap((path) =>
+  const cases = ["/api/test/submit", "/api/share"].flatMap((path) =>
     [
       ["text/plain", { "content-type": "text/plain" }],
       ["a form", { "content-type": "application/x-www-form-urlencoded" }],
@@ -96,8 +96,8 @@ describe("415 in the one error shape", () => {
 describe("unknown path or method in the one error shape", () => {
   it.each([
     ["GET", "/nope"],
-    ["GET", "/test/submit"],
-    ["DELETE", "/share"],
+    ["GET", "/api/test/submit"],
+    ["DELETE", "/api/share"],
   ])("%s %s → 404", async (method, path) => {
     const res = await app.request(path, { method });
 
@@ -107,7 +107,7 @@ describe("unknown path or method in the one error shape", () => {
 });
 
 describe("OpenAPI", () => {
-  it.each(["/test/submit", "/share"])("POST %s documents 413 and 415", (path) => {
+  it.each(["/api/test/submit", "/api/share"])("POST %s documents 413 and 415", (path) => {
     const operation = app.getOpenAPIDocument(OPENAPI_CONFIG).paths[path]?.post;
 
     expect(Object.keys(operation?.responses ?? {})).toEqual(expect.arrayContaining(["413", "415"]));

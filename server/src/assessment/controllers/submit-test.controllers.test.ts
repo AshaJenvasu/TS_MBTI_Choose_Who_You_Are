@@ -52,7 +52,7 @@ const ENFP_ANSWERS = answersFor("ENFP");
 const ISTJ_ANSWERS = answersFor("ISTJ");
 
 const submit = (body: unknown, extraHeaders: Record<string, string> = {}) =>
-  app.request("/test/submit", {
+  app.request("/api/test/submit", {
     method: "POST",
     headers: { "content-type": "application/json", ...extraHeaders },
     body: typeof body === "string" ? body : JSON.stringify(body),
@@ -291,7 +291,7 @@ describe("OpenAPI document", () => {
   const doc = app.getOpenAPIDocument(OPENAPI_CONFIG);
 
   it("describes POST /test/submit", () => {
-    expect(doc.paths["/test/submit"]?.post).toBeDefined();
+    expect(doc.paths["/api/test/submit"]?.post).toBeDefined();
   });
 
   it("documents the 24 { questionId, value } answers", () => {
@@ -322,7 +322,7 @@ describe("OpenAPI document", () => {
   });
 
   it("documents the 500 response with the shared INTERNAL_SERVER_ERROR shape", () => {
-    const responses = doc.paths["/test/submit"]!.post!.responses as Record<string, any>;
+    const responses = doc.paths["/api/test/submit"]!.post!.responses as Record<string, any>;
     expect(Object.keys(responses).sort()).toEqual(["201", "400", "413", "415", "500"]);
     expect(responses["500"].content["application/json"].schema.$ref).toBe(
       "#/components/schemas/InternalServerErrorResponse",
@@ -433,7 +433,7 @@ describe("Ticket 5 — AC3 GET /results/:resultId shows the same breakdown later
   it("detail breakdown equals the submit breakdown exactly", async () => {
     const submitted = await (await submit({ answers: ENTJ_HAND_SET })).json();
 
-    const res = await app.request(`/results/${submitted.resultId}`, {
+    const res = await app.request(`/api/results/${submitted.resultId}`, {
       headers: { "X-Guest-Token": submitted.guestToken },
     });
 
@@ -451,7 +451,7 @@ describe("Ticket 5 — AC3 GET /results/:resultId shows the same breakdown later
     );
 
     const detail = await (
-      await app.request(`/results/${submitted.resultId}`, {
+      await app.request(`/api/results/${submitted.resultId}`, {
         headers: { "X-Guest-Token": submitted.guestToken },
       })
     ).json();

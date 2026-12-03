@@ -2,6 +2,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import { createClaimResultRoutes } from "./assessment/controllers/claim-result.controllers";
 import { createGetResultRoutes } from "./assessment/controllers/get-result.controllers";
+import { createListQuestionsRoutes } from "./assessment/controllers/list-questions.controllers";
 import { createListResultsRoutes } from "./assessment/controllers/list-results.controllers";
 import { createSubmitTestRoutes } from "./assessment/controllers/submit-test.controllers";
 import { createViewerReader } from "./assessment/public";
@@ -18,6 +19,12 @@ export const OPENAPI_CONFIG = {
   openapi: "3.0.0",
   info: { title: "MBTI API", version: "0.1.0" },
 } as const;
+
+/**
+ * Every route lives under this prefix, so a same-origin proxy needs one rule (ADR-007).
+ * The app sends no CORS headers: other origins cannot read it.
+ */
+export const API_BASE = "/api";
 
 /** Largest request body of any route. The biggest real one (24 answers) is about 1 KB. */
 export const MAX_BODY_BYTES = 16 * 1024;
@@ -52,18 +59,20 @@ export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
     for (const [method, path] of AUTH_ENDPOINTS) {
       app.on(method, path, (c) => auth.handler(c.req.raw));
     }
-    app.route("/", createMeRoutes(auth));
-    app.route("/", createListResultsRoutes(db, auth));
-    app.route("/", createClaimResultRoutes(db, auth));
+    app.route(API_BASE, createMeRoutes(auth));
+    app.route(API_BASE, createListResultsRoutes(db, auth));
+    app.route(API_BASE, createClaimResultRoutes(db, auth));
   }
+  // Public: the questions of the test.
+  app.route(API_BASE, createListQuestionsRoutes());
   // Guests and signed-in users both use these: the session is optional (no auth → guest only).
-  app.route("/", createSubmitTestRoutes(db, auth));
-  app.route("/", createGetResultRoutes(db, auth, cache));
+  app.route(API_BASE, createSubmitTestRoutes(db, auth));
+  app.route(API_BASE, createGetResultRoutes(db, auth, cache));
   // Sharing gets "who is asking" injected (it never imports identity), like the CachePort above.
-  app.route("/", createShareRoutes(db, createViewerReader(auth)));
+  app.route(API_BASE, createShareRoutes(db, createViewerReader(auth)));
   // Public: a share link opens for anyone with the token, no session involved.
-  app.route("/", createShareViewRoutes(db));
+  app.route(API_BASE, createShareViewRoutes(db));
   // Compare: the asker proves their own result like POST /share (injected reader, no identity import).
-  app.route("/", createShareCompareRoutes(db, createViewerReader(auth)));
+  app.route(API_BASE, createShareCompareRoutes(db, createViewerReader(auth)));
   return app;
 }

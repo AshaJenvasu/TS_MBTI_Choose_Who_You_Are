@@ -16,8 +16,8 @@ BOUNDED CONTEXTS:
 - shareToken = token สาธารณะของ ShareLink (UUID จาก crypto.randomUUID()) ที่ใช้เปิดผลที่แชร์
 - SharedResultView = มุมมองผลที่แชร์ แบบ Anonymous เสมอ (mbtiType, character, house, goldenPair) ไม่มีชื่อ/ข้อมูลส่วนตัว/id ภายใน
 - CompatibilityLabel = ป้ายความเข้ากันของ 2 type: SAME_TYPE / GOLDEN_PAIR / COMPATIBLE / CHALLENGING / NEUTRAL (ตัดสินตามลำดับนี้ โดย COMPATIBLE/CHALLENGING มาจากตาราง mbti_type_compatibility)
-  LATEST EVENT FLOW: เจ้าของผล → ShareResultLink (POST /share, X-Guest-Token หรือ session) → ShareLinkGenerated (201 ใหม่ / 200 ลิงก์เดิม, 1 ผล = 1 ลิงก์); Visitor → ViewSharedResult (GET /share/:shareToken, public) → SharedResultViewed (Anonymous view); Visitor (มีผลของตัวเอง) → CompareWithSharedResult (GET /share/:shareToken/compare?myResultId) → CompatibilityCalculated ({ label, myType, theirType }) | ไม่มี proof → 400 AUTH_REQUIRED | token ไม่พบ → 404 SHARE_NOT_FOUND | ไม่ใช่เจ้าของ/ไม่มีผล → 404 RESULT_NOT_FOUND
-  CURRENT FEATURE: รีวิวโค้ด/ความปลอดภัยของ backend จบแล้ว (`.scratch/code-review/REPORT.md`: ไม่มี Critical/High) · แก้แล้ว: 1-1, 1-2, 1-3, 7-2, 7-3 (413/415/404 ในรูป error กลาง), 3-1, 3-3, 5-1 · ถัดไป: ตัดสินใจ `GET /questions` (4-2) และ CORS/origin ของหน้าบ้าน แล้วกลุ่มก่อน deploy (8-1 driver ของ Neon, 2-1 seed, 7-1 rate-limit SD-1, 3-2) ดู `.scratch/code-review/HANDOFF.md`
+  LATEST EVENT FLOW: เจ้าของผล → ShareResultLink (POST /api/share, X-Guest-Token หรือ session) → ShareLinkGenerated (201 ใหม่ / 200 ลิงก์เดิม, 1 ผล = 1 ลิงก์); Visitor → ViewSharedResult (GET /api/share/:shareToken, public) → SharedResultViewed (Anonymous view); Visitor (มีผลของตัวเอง) → CompareWithSharedResult (GET /api/share/:shareToken/compare?myResultId) → CompatibilityCalculated ({ label, myType, theirType }) | ไม่มี proof → 400 AUTH_REQUIRED | token ไม่พบ → 404 SHARE_NOT_FOUND | ไม่ใช่เจ้าของ/ไม่มีผล → 404 RESULT_NOT_FOUND
+  CURRENT FEATURE: code review backend (`.scratch/code-review/REPORT.md`: ไม่มี Critical/High) · แก้แล้ว: 1-1, 1-2, 1-3, 7-2, 7-3, 3-1, 3-3, 5-1, 4-2, 7-5 · ทุก route อยู่ใต้ `/api` + origin เดียว ไม่เปิด CORS (ADR-007) · หนี้ก่อน deploy: ข้อความคำถามจริง (ตอนนี้ placeholder, ต้องถามผู้ใช้ก่อนเริ่ม) · ถัดไป: กลุ่มก่อน deploy (8-1 driver ของ Neon, 2-1 seed, 7-1 rate-limit SD-1 ต้องอ่าน IP จริงหลัง proxy, 3-2) ดู `.scratch/code-review/HANDOFF.md`
 
 ## Working style
 
@@ -54,7 +54,7 @@ BOUNDED CONTEXTS:
   - ไม่ตั้งทั้งคู่ = ปิดแคช (อ่าน DB ตามเดิม)
   - ตั้งตัวเดียว = ปิดแคช + เตือนครั้งเดียวตอนสตาร์ท (บอกแค่ชื่อตัวที่ขาด)
   - อ่านที่ `cacheFromEnv()` (`server/src/cache/cache-from-env.ts`) ครั้งเดียวใน `src/dev.ts`
-- แคชเฉพาะ compatibility ต่อ type ของ GET /results/:resultId (key `type-compat:v2:<TYPE>`, TTL 24 ชม.) หลัง ownership check เท่านั้น
+- แคชเฉพาะ compatibility ต่อ type ของ GET /api/results/:resultId (key `type-compat:v2:<TYPE>`, TTL 24 ชม.) หลัง ownership check เท่านั้น
 - **กฎ: แก้ seed ของ `mbti_type_compatibility` เมื่อไหร่ ต้องเพิ่มเวอร์ชัน key** (`COMPAT_CACHE_KEY_VERSION` ใน `server/src/assessment/services/compatibility-cache.ts`, v1 → v2) TTL เป็นแค่เซฟตี้เน็ต
 - Assessment ใช้แคชผ่าน `CachePort` + `cacheAside` (`server/src/cache/`) เท่านั้น ห้าม import adapter ของ Upstash ตรง fail-open/timeout/validate อยู่ใน `cacheAside` จุดเดียว
 - test ห้ามต่อ Upstash จริง: ใช้ fake ใน `server/src/cache/testing/memory-cache.ts` smoke กับของจริงรันมือ: `cd server && bun run cache:smoke` (พิมพ์แค่ OK/FAIL)

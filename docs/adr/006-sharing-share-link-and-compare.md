@@ -105,3 +105,6 @@ mutation ยืนยันว่าชั้น 1 กับชั้น 2 ก�
 - **`vi.mock` spy ยืนยันว่า "โหลดผลไม่ถูกเรียกเมื่อ token ไม่พบ":** ไม่ทำ เพราะ branded type ทำให้กรณีนี้เกิดไม่ได้ตั้งแต่ compile และไม่เปิด pattern `vi.mock` ใหม่
 - **แคช compatibility (CACHE-1) ใน compare:** ไม่ใช้ใน Epic นี้
 - **วันหมดอายุ การเพิกถอน การนับจำนวนเปิดลิงก์ และ OG image:** อยู่นอกขอบเขต
+
+## หมายเหตุอัปเดต (2026-12-03)
+- path ในเอกสารนี้ย้ายไปอยู่ใต้ `/api` แล้ว (`/api/share`, `/api/share/{shareToken}`, `/api/share/{shareToken}/compare`, `/api/results/{resultId}`) ดู ADR-007

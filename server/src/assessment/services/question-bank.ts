@@ -9,7 +9,8 @@ export type Question = {
 };
 
 // PLACEHOLDER: the question texts are stand-ins. Real wording is written in the
-// content stage. Only ids, axes and poles are final structure.
+// content stage (a debt that blocks deploy, ADR-007). Only ids, axes and poles are final.
+// The text is sent to clients (GET /api/questions): it must never name the axis or the pole.
 //
 // Layout: ids 1-6 EI, 7-12 SN, 13-18 TF, 19-24 JP (fixed, never shuffled).
 // Each axis has 4 items pointing to the first letter (E/S/T/J) and 2 reverse-scored
@@ -35,7 +36,7 @@ export const QUESTIONS: readonly Question[] = AXES.flatMap(
       const pole = IS_SECOND_POLE[i] ? second : first;
       return {
         id: axisIndex * ITEMS_PER_AXIS + i + 1,
-        text: `Placeholder ${dichotomy}-Q${i + 1} (pole=${pole})`,
+        text: `Placeholder question ${axisIndex * ITEMS_PER_AXIS + i + 1}`,
         dichotomy,
         pole,
       };
