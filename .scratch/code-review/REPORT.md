@@ -407,3 +407,15 @@
 พบเพิ่มระหว่างแก้ 1-1: logger ของ Better Auth พิมพ์ session token จริงเมื่อ query session ล้ม (ยืนยันแล้วก่อนแก้) ความรุนแรงของ 1-1 จึงสูงกว่าที่ประเมินในข้อ 1
 
 ข้อจำกัดที่เหลือของ 1-1: ข้อความ error จาก Postgres เองอาจยกค่าที่ parse ไม่ได้มาแสดง (เช่น `22P02`) และ `console.error` ที่ library เรียกตรงโดยไม่ผ่าน logger จะไม่ถูกกรอง (ไม่พบในกรณีที่ทดลอง)
+
+## สถานะการแก้ (2026-12-03): 3-1, 3-3, 5-1 ยังไม่ commit
+
+| ID | สถานะ | แก้ที่ | หลักฐาน |
+|---|---|---|---|
+| 3-1 | แก้แล้ว | `AUTH_ENDPOINTS` ใน `src/app.ts`, `customSession` ใน `src/identity/auth.ts` | `src/identity/auth-surface.test.ts` |
+| 3-3 | แก้แล้ว (`update-user` เข้าไม่ถึง) | เหมือน 3-1 | เทสเดียวกัน |
+| 5-1 | แก้แล้ว | `isOwner` ใน `get-result.services.ts` | `src/guest-token-case.test.ts` |
+
+`bun run verify` เขียว: 35 ไฟล์ 579 เทส ยังไม่ได้ทดลอง sign-in กับ Google จริงหลังแก้
+
+เหลือของ 3-1: `POST /api/auth/sign-in/social` แบบส่ง `idToken` ยังคืน session token ใน body แต่เป็นของคนที่ถือ Google ID token นั้นเอง ไม่ใช่ของผู้ใช้ที่ login อยู่ (วิเคราะห์จากพฤติกรรมของ library ยังไม่ได้ทดสอบ)

@@ -22,6 +22,21 @@ export const OPENAPI_CONFIG = {
 /** Largest request body of any route. The biggest real one (24 answers) is about 1 KB. */
 export const MAX_BODY_BYTES = 16 * 1024;
 
+/**
+ * The only Better Auth endpoints that are reachable: what Google sign-in, "who am I" and
+ * sign-out need. An allowlist, so a library upgrade cannot publish a new endpoint by itself.
+ * Anything else under /api/auth/* (list-sessions, get-access-token, update-user, ...) is a 404.
+ */
+const AUTH_ENDPOINTS = [
+  ["POST", "/api/auth/sign-in/social"],
+  ["GET", "/api/auth/callback/google"],
+  ["POST", "/api/auth/callback/google"],
+  ["GET", "/api/auth/get-session"],
+  ["POST", "/api/auth/sign-out"],
+  // Where a failed OAuth flow lands when no errorCallbackURL was given.
+  ["GET", "/api/auth/error"],
+] as const;
+
 export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
   const app = new OpenAPIHono();
   app.onError(globalErrorHandler);
@@ -31,10 +46,12 @@ export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
     "*",
     bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(PAYLOAD_TOO_LARGE_BODY, 413) }),
   );
-  // Better Auth owns /api/auth/* (sign-in, callback, sign-out, get-session).
+  // Better Auth owns these (AUTH_ENDPOINTS above).
   // Not in OpenAPI: see Better Auth docs. Optional so tests without auth still build the app.
   if (auth) {
-    app.on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+    for (const [method, path] of AUTH_ENDPOINTS) {
+      app.on(method, path, (c) => auth.handler(c.req.raw));
+    }
     app.route("/", createMeRoutes(auth));
     app.route("/", createListResultsRoutes(db, auth));
     app.route("/", createClaimResultRoutes(db, auth));

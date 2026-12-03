@@ -53,7 +53,8 @@ export const isOwner = (
   viewer: ResultViewer,
 ) =>
   "guestToken" in viewer
-    ? row.guestToken !== null && row.guestToken === viewer.guestToken
+    ? // A UUID in any letter case (Postgres gives it back in lower case).
+      row.guestToken !== null && row.guestToken === viewer.guestToken.toLowerCase()
     : row.userId !== null && row.userId === viewer.userId;
 
 /** Returns the result only to its owner: the guest token or the user that owns it. */

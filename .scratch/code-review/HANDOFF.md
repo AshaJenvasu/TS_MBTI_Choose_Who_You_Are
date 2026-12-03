@@ -22,3 +22,11 @@
 - อัปเดต ADR-006 บรรทัด 415 แล้ว
 - ยังไม่ได้แก้: หัวข้อ CURRENT FEATURE ใน `.claude/CLAUDE.md` ยังพูดถึงช่อง 415 ว่าค้าง (รอผู้ใช้สั่ง)
 - ถัดไป: ผู้ใช้รีวิวและ commit แล้วเลือกกลุ่ม "ก่อนเริ่มหน้าบ้าน" (3-1, 3-3, 4-2, CORS, 5-1)
+
+### รอบแก้กลุ่มสอง (session เดียวกัน, 2026-12-03)
+- กลุ่มแรก commit แล้ว (`5047ff2`)
+- เสร็จ: 3-1, 3-3, 5-1 · `verify` เขียว (35 ไฟล์ 579 เทส) · **ยังไม่ commit**
+- contract เปลี่ยน: `/api/auth/*` นอก `AUTH_ENDPOINTS` ได้ 404; `get-session` ไม่มี `token`/`ipAddress`/`userAgent`
+- อัปเดต `.claude/CLAUDE.md` (CURRENT FEATURE, หัวข้อ Auth endpoints) ตามที่ผู้ใช้สั่ง
+- ค้าง: ผู้ใช้ลอง sign-in กับ Google จริงที่ `/dev/auth-test` (sign in, get session, sign out)
+- ถัดไป: ตัดสินใจ 4-2 (`GET /questions`) และ CORS/origin ของหน้าบ้าน

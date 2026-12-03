@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { customSession } from "better-auth/plugins";
 import type { Db } from "../db/client";
 import { redactForLog } from "../errors";
 import * as identitySchema from "./repositories/schema";
@@ -36,7 +37,8 @@ export function authConfigFromEnv(env = process.env): AuthConfig {
 
 /**
  * Better Auth instance for the Identity context: Google OAuth only, sessions stored in
- * Postgres (session table), cookie-based. Endpoints are served under /api/auth/*.
+ * Postgres (session table), cookie-based. Endpoints are served under /api/auth/*; app.ts
+ * decides which of them are reachable.
  */
 export function createAuth(db: Db, config: AuthConfig) {
   return betterAuth({
@@ -51,6 +53,14 @@ export function createAuth(db: Db, config: AuthConfig) {
         write(`[Better Auth] ${redactForLog(message)}`, ...args.map((arg) => redactForLog(arg)));
       },
     },
+    // get-session is readable by page scripts: never give them the token (the cookie that holds
+    // it is httpOnly), nor the stored IP and user agent.
+    plugins: [
+      customSession(async ({ user, session }) => {
+        const { token, ipAddress, userAgent, ...publicSession } = session;
+        return { user, session: publicSession };
+      }),
+    ],
     database: drizzleAdapter(db, { provider: "pg", schema: identitySchema }),
     socialProviders: {
       google: {

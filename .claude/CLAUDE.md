@@ -17,7 +17,7 @@ BOUNDED CONTEXTS:
 - SharedResultView = มุมมองผลที่แชร์ แบบ Anonymous เสมอ (mbtiType, character, house, goldenPair) ไม่มีชื่อ/ข้อมูลส่วนตัว/id ภายใน
 - CompatibilityLabel = ป้ายความเข้ากันของ 2 type: SAME_TYPE / GOLDEN_PAIR / COMPATIBLE / CHALLENGING / NEUTRAL (ตัดสินตามลำดับนี้ โดย COMPATIBLE/CHALLENGING มาจากตาราง mbti_type_compatibility)
   LATEST EVENT FLOW: เจ้าของผล → ShareResultLink (POST /share, X-Guest-Token หรือ session) → ShareLinkGenerated (201 ใหม่ / 200 ลิงก์เดิม, 1 ผล = 1 ลิงก์); Visitor → ViewSharedResult (GET /share/:shareToken, public) → SharedResultViewed (Anonymous view); Visitor (มีผลของตัวเอง) → CompareWithSharedResult (GET /share/:shareToken/compare?myResultId) → CompatibilityCalculated ({ label, myType, theirType }) | ไม่มี proof → 400 AUTH_REQUIRED | token ไม่พบ → 404 SHARE_NOT_FOUND | ไม่ใช่เจ้าของ/ไม่มีผล → 404 RESULT_NOT_FOUND
-  CURRENT FEATURE: Epic 4 Sharing & Compare (backend) ปิดแล้ว: S0 กฎ boundary, S1 POST /share, S2 GET /share/:shareToken, S3 compare (ดู ADR-006 และ `.scratch/sharing/HANDOFF.md`) · ถัดไป: รีวิวโค้ด/ความปลอดภัยของ backend ทั้งหมด รวมช่อง 415 (Content-Type ไม่ใช่ JSON) ของ POST /test/submit และ POST /share และหนี้ rate-limit SD-1
+  CURRENT FEATURE: รีวิวโค้ด/ความปลอดภัยของ backend จบแล้ว (`.scratch/code-review/REPORT.md`: ไม่มี Critical/High) · แก้แล้ว: 1-1, 1-2, 1-3, 7-2, 7-3 (413/415/404 ในรูป error กลาง), 3-1, 3-3, 5-1 · ถัดไป: ตัดสินใจ `GET /questions` (4-2) และ CORS/origin ของหน้าบ้าน แล้วกลุ่มก่อน deploy (8-1 driver ของ Neon, 2-1 seed, 7-1 rate-limit SD-1, 3-2) ดู `.scratch/code-review/HANDOFF.md`
 
 ## Working style
 
@@ -33,7 +33,7 @@ BOUNDED CONTEXTS:
 
 ## Auth endpoints (Better Auth)
 
-- `/api/auth/*` (sign-in/social, callback/google, sign-out, get-session) เป็นของ Better Auth เอง mount ใน `server/src/app.ts` — ไม่ผ่าน `@hono/zod-openapi` และไม่อยู่ใน `/doc` (OpenAPI)
+- `/api/auth/*` เป็นของ Better Auth เอง mount ใน `server/src/app.ts` **เฉพาะรายการใน `AUTH_ENDPOINTS`** (sign-in/social, callback/google, get-session, sign-out, error) path อื่นได้ 404 จะเปิดเพิ่มต้องใส่ในรายการและอัปเดต `identity/auth-surface.test.ts` · `get-session` ไม่คืน `token`/`ipAddress`/`userAgent` (customSession ใน `identity/auth.ts`) · ไม่ผ่าน `@hono/zod-openapi` และไม่อยู่ใน `/doc` (OpenAPI)
 - ห้ามสร้าง OpenAPI entry ปลอมให้ route เหล่านี้ — ดู spec ที่ Better Auth docs: https://www.better-auth.com/docs/concepts/api
 
 ## Tests (database)
