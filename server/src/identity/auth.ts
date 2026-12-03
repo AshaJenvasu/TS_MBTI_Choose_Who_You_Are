@@ -12,8 +12,30 @@ export type AuthConfig = {
   googleClientSecret: string;
 };
 
-/** Reads auth config from env. Tests pass their own config to createAuth instead. */
+/**
+ * Better Auth reads these as "this is a test run" and then relaxes its own safety checks
+ * (origin and CSRF, which createAuth pins on, and the secret strength warning). A server
+ * must never start like that. Same truth rule as the library: any TEST but "" and "false".
+ */
+function refuseTestEnv(env: Record<string, string | undefined>) {
+  const found = [
+    env.TEST && env.TEST !== "false" ? "TEST" : undefined,
+    env.NODE_ENV === "test" ? "NODE_ENV=test" : undefined,
+  ].filter((name) => name !== undefined);
+  if (found.length > 0) {
+    // Names only, never values.
+    throw new Error(
+      `Refusing to start: ${found.join(", ")} marks this process as a test run. Unset it.`,
+    );
+  }
+}
+
+/**
+ * Reads auth config from env. Every server entry point must build its config here (it also
+ * runs refuseTestEnv). Tests pass their own config to createAuth instead.
+ */
 export function authConfigFromEnv(env = process.env): AuthConfig {
+  refuseTestEnv(env);
   const missing = [
     "BETTER_AUTH_URL",
     "BETTER_AUTH_SECRET",
@@ -71,6 +93,9 @@ export function createAuth(db: Db, config: AuthConfig) {
     advanced: {
       // httpOnly + SameSite=Lax are Better Auth defaults; Secure only over https.
       useSecureCookies: config.baseURL.startsWith("https://"),
+      // Pinned: left unset, the library turns these off when TEST or NODE_ENV=test is set.
+      disableOriginCheck: false,
+      disableCSRFCheck: false,
     },
   });
 }

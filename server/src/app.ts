@@ -11,6 +11,7 @@ import type { Db } from "./db/client";
 import { globalErrorHandler, NOT_FOUND_BODY, PAYLOAD_TOO_LARGE_BODY } from "./errors";
 import type { Auth } from "./identity/auth";
 import { createMeRoutes } from "./identity/controllers/me.controllers";
+import { socialSignInBody } from "./identity/middleware/social-sign-in-body";
 import { createShareCompareRoutes } from "./sharing/controllers/compare-share.controllers";
 import { createShareRoutes } from "./sharing/controllers/create-share.controllers";
 import { createShareViewRoutes } from "./sharing/controllers/view-share.controllers";
@@ -28,6 +29,12 @@ export const API_BASE = "/api";
 
 /** Largest request body of any route. The biggest real one (24 answers) is about 1 KB. */
 export const MAX_BODY_BYTES = 16 * 1024;
+
+/**
+ * Largest body under /api/auth/*. A real one is a provider name and a few URLs; Better Auth
+ * stores part of it, so it is much smaller than MAX_BODY_BYTES.
+ */
+export const MAX_AUTH_BODY_BYTES = 2 * 1024;
 
 /**
  * The only Better Auth endpoints that are reachable: what Google sign-in, "who am I" and
@@ -53,9 +60,18 @@ export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
     "*",
     bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(PAYLOAD_TOO_LARGE_BODY, 413) }),
   );
+  app.use(
+    "/api/auth/*",
+    bodyLimit({
+      maxSize: MAX_AUTH_BODY_BYTES,
+      onError: (c) => c.json(PAYLOAD_TOO_LARGE_BODY, 413),
+    }),
+  );
   // Better Auth owns these (AUTH_ENDPOINTS above).
   // Not in OpenAPI: see Better Auth docs. Optional so tests without auth still build the app.
   if (auth) {
+    // Before the handler below: only the allowed fields reach Better Auth.
+    app.on("POST", "/api/auth/sign-in/social", socialSignInBody);
     for (const [method, path] of AUTH_ENDPOINTS) {
       app.on(method, path, (c) => auth.handler(c.req.raw));
     }
