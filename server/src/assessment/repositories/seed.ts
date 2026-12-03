@@ -11,13 +11,31 @@ const pool = new pg.Pool({
 });
 const db = drizzle(pool);
 
-await seedReferenceData(db);
-
-// The seed never deletes, so say which rows it does not know. Exit 1 so it is not missed.
-const drift = await findReferenceDataDrift(db);
-if (drift.length > 0) {
-  console.error(formatDriftReport(drift));
-  process.exitCode = 1;
+// Driver messages can name the host or user from DATABASE_URL, so only an error code is printed.
+function errorCode(error: unknown): string {
+  // Drizzle wraps the driver error and keeps it as `cause`.
+  const cause = (error as { cause?: unknown } | null)?.cause;
+  for (const candidate of [error, cause]) {
+    const code = (candidate as { code?: unknown } | null | undefined)?.code;
+    if (typeof code === "string" && /^[A-Z0-9_]+$/.test(code)) return code;
+  }
+  return "UNKNOWN";
 }
 
-await pool.end();
+try {
+  try {
+    await seedReferenceData(db);
+
+    // The seed never deletes, so say which rows it does not know. Exit 1 so it is not missed.
+    const drift = await findReferenceDataDrift(db);
+    if (drift.length > 0) {
+      console.error(formatDriftReport(drift));
+      process.exitCode = 1;
+    }
+  } finally {
+    await pool.end();
+  }
+} catch (error) {
+  console.error(`db:seed failed (code: ${errorCode(error)})`);
+  process.exitCode = 1;
+}
