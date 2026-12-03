@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import type { Db } from "../db/client";
+import { redactForLog } from "../errors";
 import * as identitySchema from "./repositories/schema";
 
 export type AuthConfig = {
@@ -42,6 +43,14 @@ export function createAuth(db: Db, config: AuthConfig) {
     baseURL: config.baseURL,
     basePath: "/api/auth",
     secret: config.secret,
+    // Better Auth logs its own errors: without this, a failed session query prints the token.
+    logger: {
+      log: (level, message, ...args) => {
+        const write =
+          level === "error" ? console.error : level === "warn" ? console.warn : console.log;
+        write(`[Better Auth] ${redactForLog(message)}`, ...args.map((arg) => redactForLog(arg)));
+      },
+    },
     database: drizzleAdapter(db, { provider: "pg", schema: identitySchema }),
     socialProviders: {
       google: {

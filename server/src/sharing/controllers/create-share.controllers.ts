@@ -2,7 +2,12 @@ import { createRoute, type Hook, OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, Env } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { Db } from "../../db/client";
-import { globalErrorHandler, InternalServerErrorResponse } from "../../errors";
+import {
+  globalErrorHandler,
+  InternalServerErrorResponse,
+  PayloadTooLargeResponse,
+  UnsupportedMediaTypeResponse,
+} from "../../errors";
 import {
   CreateShareHeaders,
   CreateShareRequest,
@@ -69,6 +74,14 @@ export function createShareRoutes(db: Db, readViewer: ReadViewer) {
         description:
           "No such result, or it belongs to someone else (the two look identical on purpose)",
         content: { "application/json": { schema: ShareResultNotFoundResponse } },
+      },
+      413: {
+        description: "Request body is over the size limit",
+        content: { "application/json": { schema: PayloadTooLargeResponse } },
+      },
+      415: {
+        description: "Content-Type is not application/json",
+        content: { "application/json": { schema: UnsupportedMediaTypeResponse } },
       },
       500: {
         description: "Unexpected server error",

@@ -88,7 +88,7 @@ mutation ยืนยันว่าชั้น 1 กับชั้น 2 ก�
 - ✅ นิยามเจ้าของผลมีที่เดียว (`isOwner`) Sharing ใช้ผ่าน public/
 - ⚠️ **FK RESTRICT:** ผลที่มีลิงก์ลบไม่ได้ ต้องคิดใหม่เมื่อมีฟีเจอร์ลบผลหรือลบบัญชี (ตอนนี้ `test_result.user_id` ก็เป็น RESTRICT อยู่แล้ว)
 - ⚠️ **ไม่มี rate-limit (OWASP API4):** ทั้ง 3 endpoint ติด `TODO(security-debt)` ... `SD-1` เป็นหนี้ร่วมกับ submit/claim ใน backlog Epic 5
-- ⚠️ **Known gap:** `Content-Type` ที่ไม่ใช่ JSON ได้ `415` จาก zod-openapi เพราะเฟรมเวิร์กตรวจ media type ของ body เองก่อนถึง validator (วิเคราะห์/สังเกต — ยังไม่ได้ทดสอบ) ทั้ง POST /share และ POST /test/submit ยังไม่ได้แปลงเป็นรูป error กลาง ไม่มีเทสล็อกพฤติกรรม 415 ทั้งสอง endpoint (ตรวจด้วย grep แล้ว 1 ธ.ค. 2026)
+- ✅ **415 (ปรับ 3 ธ.ค. 2026 ตาม code review 7-3; เดิมเป็น Known gap):** `Content-Type` ที่ไม่ใช่ JSON ของ POST /share และ POST /test/submit ได้ `415` ในรูป error กลาง `UNSUPPORTED_MEDIA_TYPE` (แปลงที่ `globalErrorHandler`) ประกาศใน OpenAPI และมีเทสล็อก (`server/src/request-limits.test.ts`) พร้อมเพดาน body 16 KB ที่ตอบ `413` `PAYLOAD_TOO_LARGE`
 - ⚠️ **ฐาน test:** `seedReferenceData` ใช้ `onConflictDoNothing` จึงไม่อัปเดตแถวเดิม ถ้าแก้ seed ของคู่ที่มีอยู่แล้ว ฐาน `mbti_test` จะยังเป็นค่าเก่า (เทส pure ของ label อ่าน `seed-data.ts` ตรงๆ จึงเห็นค่าใหม่) (วิเคราะห์/สังเกต — ยังไม่ได้ทดสอบ)
 - ⚠️ **การเช็กเจ้าของกับ insert ของ POST /share ไม่อยู่ใน transaction เดียวกัน** ผลอาจถูก claim ระหว่างนั้นได้ ยอมรับได้เพราะลิงก์ผูกกับผล ไม่ได้ผูกกับเจ้าของ แต่ยังไม่มีเทสครอบ
 - ⚠️ **ลิงก์ที่หลุดออกไปเปิดได้ตลอด** เพราะไม่มีวันหมดอายุและไม่มีการเพิกถอน

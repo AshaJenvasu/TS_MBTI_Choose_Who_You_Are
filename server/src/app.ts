@@ -1,4 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import { bodyLimit } from "hono/body-limit";
 import { createClaimResultRoutes } from "./assessment/controllers/claim-result.controllers";
 import { createGetResultRoutes } from "./assessment/controllers/get-result.controllers";
 import { createListResultsRoutes } from "./assessment/controllers/list-results.controllers";
@@ -6,7 +7,7 @@ import { createSubmitTestRoutes } from "./assessment/controllers/submit-test.con
 import { createViewerReader } from "./assessment/public";
 import type { CachePort } from "./cache/cache-port";
 import type { Db } from "./db/client";
-import { globalErrorHandler } from "./errors";
+import { globalErrorHandler, NOT_FOUND_BODY, PAYLOAD_TOO_LARGE_BODY } from "./errors";
 import type { Auth } from "./identity/auth";
 import { createMeRoutes } from "./identity/controllers/me.controllers";
 import { createShareCompareRoutes } from "./sharing/controllers/compare-share.controllers";
@@ -18,9 +19,18 @@ export const OPENAPI_CONFIG = {
   info: { title: "MBTI API", version: "0.1.0" },
 } as const;
 
+/** Largest request body of any route. The biggest real one (24 answers) is about 1 KB. */
+export const MAX_BODY_BYTES = 16 * 1024;
+
 export function createApp(db: Db, auth?: Auth, cache?: CachePort) {
   const app = new OpenAPIHono();
   app.onError(globalErrorHandler);
+  app.notFound((c) => c.json(NOT_FOUND_BODY, 404));
+  // Before every route (/api/auth/* too): an oversized body is never parsed.
+  app.use(
+    "*",
+    bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(PAYLOAD_TOO_LARGE_BODY, 413) }),
+  );
   // Better Auth owns /api/auth/* (sign-in, callback, sign-out, get-session).
   // Not in OpenAPI: see Better Auth docs. Optional so tests without auth still build the app.
   if (auth) {

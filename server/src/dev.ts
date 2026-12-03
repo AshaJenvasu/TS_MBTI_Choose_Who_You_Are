@@ -24,5 +24,6 @@ console.log(`Scalar:     http://localhost:${port}/scalar`);
 console.log(`OpenAPI:    http://localhost:${port}/doc`);
 console.log(`Auth test:  http://localhost:${port}${AUTH_TEST_PAGE_PATH}`);
 
-// `bun run` serves a default export with { port, fetch }.
-export default { port, fetch: app.fetch };
+// `bun run` serves a default export with { hostname, port, fetch }.
+// Loopback only: Bun's default (0.0.0.0) would expose this dev server to the network.
+export default { hostname: "127.0.0.1", port, fetch: app.fetch };

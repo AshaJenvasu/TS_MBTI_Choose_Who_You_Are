@@ -323,7 +323,7 @@ describe("OpenAPI document", () => {
 
   it("documents the 500 response with the shared INTERNAL_SERVER_ERROR shape", () => {
     const responses = doc.paths["/test/submit"]!.post!.responses as Record<string, any>;
-    expect(Object.keys(responses).sort()).toEqual(["201", "400", "500"]);
+    expect(Object.keys(responses).sort()).toEqual(["201", "400", "413", "415", "500"]);
     expect(responses["500"].content["application/json"].schema.$ref).toBe(
       "#/components/schemas/InternalServerErrorResponse",
     );

@@ -1,7 +1,13 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
 import type { Db } from "../../db/client";
-import { errorBody, globalErrorHandler, InternalServerErrorResponse } from "../../errors";
+import {
+  errorBody,
+  globalErrorHandler,
+  InternalServerErrorResponse,
+  PayloadTooLargeResponse,
+  UnsupportedMediaTypeResponse,
+} from "../../errors";
 import type { Auth } from "../../identity/auth";
 import {
   createOptionalAuth,
@@ -43,6 +49,14 @@ export function createSubmitTestRoutes(db: Db, auth?: Auth) {
       400: {
         description: "Answers are not exactly the 24 question ids with a 1-5 value each",
         content: { "application/json": { schema: InvalidAnswersResponse } },
+      },
+      413: {
+        description: "Request body is over the size limit",
+        content: { "application/json": { schema: PayloadTooLargeResponse } },
+      },
+      415: {
+        description: "Content-Type is not application/json",
+        content: { "application/json": { schema: UnsupportedMediaTypeResponse } },
       },
       500: {
         description: "Unexpected server error",
