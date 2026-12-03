@@ -1,19 +1,48 @@
+import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { CHARACTERS, COMPATIBILITY, MBTI_TYPES } from "./seed-data";
 import { character, mbtiTypeCompatibility, mbtiTypeInfo } from "./schema";
 
 /**
- * Inserts the reference data (16 types, 16 characters, 80 compatibility rows).
- * No side effects beyond the inserts: the caller owns the connection (opens and closes it).
- * Idempotent: onConflictDoNothing, so running it again adds nothing. No transaction.
+ * Makes the reference rows (16 types, 16 characters, 80 compatibility rows) equal to
+ * seed-data.ts: missing rows are inserted, existing ones are overwritten, so seed-data.ts is
+ * the source of truth (a hand edit in the database does not survive). One transaction.
+ * Never deletes: a row the seed no longer has stays (see reference-data-drift.ts).
+ * A character is matched by mbti_type, so its id (test_result.matched_character_id) is kept.
+ * Takes the db or a transaction; the caller owns the connection.
+ * Needs a driver with interactive transactions (node-postgres today, not Neon HTTP).
  * Used by `bun run db:seed` (seed.ts) and by the test global setup.
  */
-export async function seedReferenceData(db: NodePgDatabase): Promise<void> {
-  // Insert order matters: types first, since everything else references them.
-  await db
-    .insert(mbtiTypeInfo)
-    .values([...MBTI_TYPES])
-    .onConflictDoNothing();
-  await db.insert(character).values(CHARACTERS).onConflictDoNothing();
-  await db.insert(mbtiTypeCompatibility).values(COMPATIBILITY).onConflictDoNothing();
+export async function seedReferenceData(db: Pick<NodePgDatabase, "transaction">): Promise<void> {
+  await db.transaction(async (tx) => {
+    // Order matters: types first, since everything else references them.
+    await tx
+      .insert(mbtiTypeInfo)
+      .values([...MBTI_TYPES])
+      .onConflictDoUpdate({
+        target: mbtiTypeInfo.typeCode,
+        set: {
+          goldenPairType: sql`excluded.golden_pair_type`,
+          house: sql`excluded.house`,
+        },
+      });
+    await tx
+      .insert(character)
+      .values(CHARACTERS)
+      .onConflictDoUpdate({
+        target: character.mbtiType,
+        set: {
+          name: sql`excluded.name`,
+          imageUrl: sql`excluded.image_url`,
+          description: sql`excluded.description`,
+        },
+      });
+    await tx
+      .insert(mbtiTypeCompatibility)
+      .values(COMPATIBILITY)
+      .onConflictDoUpdate({
+        target: [mbtiTypeCompatibility.typeCode, mbtiTypeCompatibility.otherType],
+        set: { kind: sql`excluded.kind` },
+      });
+  });
 }

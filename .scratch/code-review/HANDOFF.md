@@ -40,3 +40,21 @@
 - **หนี้ของกลุ่ม 3 (rate limit):** ต้องอ่าน IP จริงหลัง proxy เชื่อเฉพาะ header ที่ proxy ตั้ง และตั้ง `advanced.ipAddress` ของ Better Auth ด้วย
 - ค้าง: ผู้ใช้ลอง Google sign-in จริงที่ `/api/dev/auth-test`
 - ถัดไป: กลุ่มก่อน deploy (8-1, 2-1, 7-1, 3-2)
+
+### ข้อ 2-1 seed เป็น upsert (session เดียวกัน, 2026-12-03)
+- รอบก่อนหน้า commit แล้ว (`2eea4b9`)
+- เสร็จ: upsert + transaction + ตรวจคีย์หลัง seed · `verify` เขียว (39 ไฟล์ 639 เทส) · **ยังไม่ commit**
+- พฤติกรรมใหม่: `seed-data.ts` เป็นแหล่งความจริง ค่าที่แก้มือในฐานถูกเขียนทับ · `character.id` คงเดิม · ไม่ลบแถว · `db:seed` จบด้วย exit 1 เมื่อคีย์ไม่ตรง (seed สำเร็จแล้ว)
+- รัน `db:seed` กับฐาน dev แล้ว (ผู้ใช้สั่ง): exit 0, ข้อมูลอ้างอิง 16/16/80 ตรง seed, `character.id` และจำนวนแถวข้อมูลผู้ใช้เท่าเดิม
+- ไม่มีการรัน seed อัตโนมัติบน production และห้ามเพิ่ม
+
+#### ข้อควรทำตอน deploy
+- ถ้าความเข้ากันใน seed เปลี่ยน: ขยับ `COMPAT_CACHE_KEY_VERSION` และ **seed ฐานก่อน แล้วค่อย deploy โค้ดที่ใช้ key ใหม่** ถ้าสลับกัน key ใหม่จะแคชค่าเก่าได้ถึง 24 ชม. (`type-compat:v2:<TYPE>`)
+- รูปตัวละคร: เมื่อรูปเสร็จ ให้แก้ `image_url` ใน `seed-data.ts` ไม่แก้มือในฐาน (seed จะเขียนทับ) **path จริงต้องเสร็จก่อน deploy** ตอนนี้เป็น `/placeholder/...`
+
+#### เงื่อนไขของ ③ (กลุ่มก่อน deploy, 8-1)
+- seed ใช้ `drizzle-orm/node-postgres` (`pg`) ซึ่งรองรับ transaction driver ของ production ต้องรองรับ interactive transaction ทั้ง claim และ seed (Neon HTTP ไม่รองรับ)
+- ไม่แน่ใจ: ยังไม่ได้ทดสอบ `db:seed` กับฐาน Neon จริง
+
+#### พบนอกขอบเขต (รอถามผู้ใช้ ยังไม่แก้)
+- `db:seed` ไม่ได้ดัก error ถ้าต่อฐานไม่ได้หรือ URL ผิดรูป ข้อความจาก driver จะออกตรงๆ ไม่แน่ใจว่ามีกรณีที่พิมพ์ URL ออกมาหรือไม่ (ยังไม่ได้ทดสอบ)

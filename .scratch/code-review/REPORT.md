@@ -428,3 +428,15 @@
 | 4-2 | แก้บางส่วน: มี `GET /api/questions` แล้ว **ข้อความจริงยังไม่ได้เขียน** | `list-questions.controllers.ts`, `question-bank.ts` | `list-questions.controllers.test.ts` |
 
 `bun run verify` เขียว: 38 ไฟล์ 630 เทส · path ในหัวข้อก่อนหน้านี้ของรายงานเป็น path ก่อนย้ายไป `/api`
+
+## สถานะการแก้ (2026-12-03): 2-1 ยังไม่ commit
+
+| ID | สถานะ | แก้ที่ | หลักฐาน |
+|---|---|---|---|
+| 2-1 | แก้แล้ว (upsert ใน transaction เดียว ไม่ลบแถว) | `seed-reference-data.ts`, `reference-data-drift.ts` (ใหม่), `seed.ts` | `seed-upsert.test.ts` |
+
+`bun run verify` เขียว: 39 ไฟล์ 639 เทส
+
+Mutation (รันครั้งเดียวแต่ละข้อ แล้วคืนค่า ไม่มีเทสถาวรของ mutation): `onConflictDoNothing` ที่ `mbti_type_info`, `character`, `mbti_type_compatibility` ทีละตาราง และถอด transaction ออก แต่ละข้อทำให้เทสแดง 1 ตัวที่ assertion
+
+ข้อจำกัด: แถวที่ seed ไม่มีแล้วยังค้างอยู่ `db:seed` รายงานคีย์และจบด้วย exit 1 ต้องตัดสินใจจัดการเอง
