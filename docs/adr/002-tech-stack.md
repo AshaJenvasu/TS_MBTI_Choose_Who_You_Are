@@ -27,3 +27,28 @@
 ## Alternatives Considered
 - **Vercel + Render + Neon (stack เดิมจากโปรเจกต์แรก)** — ปลอดภัยกว่า เรียนรู้น้อยกว่า ปัดตกเพราะผู้ใช้ต้องการฝึกของใหม่โดยเฉพาะ
 - **Cloudflare D1 ล้วน (ไม่ใช้ Neon)** — ปัดตกเพราะไม่รองรับ interactive transaction ขัดกับเป้าหมายการเรียนรู้
+
+## หมายเหตุ 2026-12-04: Workers ต่อ Neon ด้วย Hyperdrive + `pg`
+
+**ตัดสินแล้ว (ยังไม่ได้ทำและยังไม่ได้ทดสอบ):** production ใช้ Hyperdrive + `pg` (`drizzle-orm/node-postgres`)
+
+- **เลือก Hyperdrive + `pg`:** ใช้ `db.transaction()` ของ claim ต่อได้ เป็น driver เดียวกับ dev และเทส และเอกสาร Cloudflare แนะนำ `pg` สำหรับ Hyperdrive
+- **ทิ้ง Neon HTTP** (`drizzle-orm/neon-http`): `db.transaction()` โยน `No transactions support in neon-http driver` ทำให้ claim พัง (code review 8-1, ยืนยันจากซอร์สของ library ยังไม่ได้รันกับ Neon)
+- **ทิ้ง Neon WebSocket** (`drizzle-orm/neon-serverless`): ปัญหาไม่ใช่ transaction แต่เป็น driver คนละตัวกับ dev และเทส ต้องเพิ่ม package `@neondatabase/serverless` และเปลี่ยนโค้ดที่ผูกกับ type `NodePgDatabase`
+- **ข้อความใน Consequences ที่ว่าต้องใช้ HTTP แทน raw TCP ล้าสมัยแล้ว:** เอกสาร Hyperdrive รองรับ `pg` บน Workers และ `pg` มีทางต่อ TCP ผ่าน `cloudflare:sockets`
+
+### เงื่อนไขของ D-1 (ยังไม่ได้พิสูจน์)
+
+1. สร้าง Hyperdrive แบบปิด query cache (`--caching-disabled`) เพราะมี auth/session และอ่านหลังเขียน เอกสารระบุว่า cache เปิดเป็นค่าเริ่มต้น และการเขียนไม่ล้าง cache
+2. สร้าง db client และ auth ภายใน handler ไม่ใช้ connection ข้าม request
+3. เปิด Node.js compatibility: ตั้ง `nodejs_compat` หรือใช้ compatibility date ตั้งแต่ `2026-08-04` ซึ่งเปิดให้เอง
+4. คู่มือ Better Auth บน Cloudflare ระบุว่า auth instance ระดับ module ถือ client ที่เปิด connection ค้างไม่ได้ เช่น `pg` pool แม้ผ่าน Hyperdrive และแนะนำ driver แบบ HTTP แทน ข้อ 2 น่าจะเลี่ยงกรณีนี้ได้ (วิเคราะห์ คู่มือไม่ได้ยืนยันวิธีนี้) จึงต้องทดสอบจริง
+5. smoke test บน Workers จริง: claim, sign-in ครั้งแรก, อ่าน session หลัง logout
+6. ข้อเสนอ: `db:seed` และ `db:migrate` ต่อ Neon ตรง ไม่ผ่าน Hyperdrive (เอกสารที่อ้างอิงไม่ได้พูดเรื่องนี้)
+
+อ้างอิง (อ่านเมื่อ 2026-12-04):
+- https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/
+- https://developers.cloudflare.com/hyperdrive/concepts/query-caching
+- https://developers.cloudflare.com/hyperdrive/concepts/connection-lifecycle
+- https://better-auth.com/docs/guides/cloudflare
+- `.scratch/workers-compat/REPORT.md` (สำรวจโค้ดก่อนตัดสินใจ)

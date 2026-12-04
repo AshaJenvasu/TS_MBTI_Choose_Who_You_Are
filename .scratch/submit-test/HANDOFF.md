@@ -48,7 +48,7 @@ Tickets อยู่ที่ `.scratch/submit-test/issues/`
 
 ### จุดที่ยังเปิดอยู่
 - `.claude/CLAUDE.md` → `CURRENT FEATURE` ชี้ feature นี้อยู่แล้ว ไม่ต้องแก้
-- Neon (production) ยังไม่ได้ตั้งค่า, driver ของ Workers (Neon HTTP) ยังไม่ได้ใช้ — ตอนนี้ใช้ `pg` กับ Docker เฉพาะ dev/test
+- Neon (production) ยังไม่ได้ตั้งค่า, driver ของ Workers (Neon HTTP) ยังไม่ได้ใช้ — ตอนนี้ใช้ `pg` กับ Docker เฉพาะ dev/test (2026-12-04: เรื่อง driver เปลี่ยนแล้ว ดู `docs/adr/002-tech-stack.md`)
 
 ---
 
@@ -89,7 +89,7 @@ Tickets อยู่ที่ `.scratch/submit-test/issues/`
 ### ขั้นต่อไป
 1. รีวิว Ticket 2 แล้ว commit (`server/` มีไฟล์ใหม่ + แก้ `schema.ts`, `package.json`, `bun.lock`)
 2. ยังไม่เริ่ม Ticket 3 จนกว่าผู้ใช้สั่ง
-3. ก่อน production: ทำ rate limiting (Known gap ข้างบน), ตั้ง Workers entry + `wrangler.toml`, ใช้ Neon HTTP driver แทน `pg`
+3. ก่อน production: ทำ rate limiting (Known gap ข้างบน), ตั้ง Workers entry + `wrangler.toml`, ใช้ Neon HTTP driver แทน `pg` (2026-12-04: แผน driver นี้ยกเลิกแล้ว ดู `docs/adr/002-tech-stack.md`)
 
 ---
 
