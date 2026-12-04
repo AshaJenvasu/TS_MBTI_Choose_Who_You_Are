@@ -83,7 +83,9 @@ export function createAuth(db: Db, config: AuthConfig) {
         return { user, session: publicSession };
       }),
     ],
-    database: drizzleAdapter(db, { provider: "pg", schema: identitySchema }),
+    // transaction is off by default in the library: without it a first sign-in whose account
+    // insert fails leaves a user row with no account.
+    database: drizzleAdapter(db, { provider: "pg", schema: identitySchema, transaction: true }),
     socialProviders: {
       google: {
         clientId: config.googleClientId,
