@@ -44,3 +44,8 @@ session ใช้ cookie `SameSite=Lax` ถ้าหน้าบ้านกั�
 ## Alternatives Considered
 - **คนละ origin + CORS** — ปัดตก เพราะต้องดูแลรายการ origin, `trustedOrigins` และเงื่อนไข cookie เพิ่ม
 - **proxy หลายกฎตาม path เดิม (`/test`, `/results`, `/share`)** — ปัดตก เพราะ `/share/...` และ `/results` น่าจะชนกับหน้าของหน้าบ้าน
+
+## หมายเหตุอัปเดต (2026-12-04)
+- หนี้ "ข้อความคำถามจริงต้องเสร็จก่อน deploy" ปิดแล้ว: `GET /api/questions` ส่งข้อความจริง 24 ข้อ ข้อความในหัวข้อ 3 และหัวข้อหนี้ที่ว่าเป็น `Placeholder question N` ล้าสมัยแล้ว
+- เทส `list-questions.controllers.test.ts` ล็อกข้อความจริงแบบตรงตัว เปลี่ยนถ้อยคำต้องแก้คู่กัน
+- หนี้อีก 2 ข้อ (IP หลัง proxy และการเรียก API ข้าม proxy) ยังค้าง
