@@ -165,7 +165,7 @@
 - `bun run verify` เขียว: 28 ไฟล์ 485 เทส
 - ชุดปิด Epic ผู้ใช้ commit แล้ว (`40512a6`) ที่ยังไม่ commit มีแค่หัวข้อนี้ใน HANDOFF
 - ค้าง:
-  - `docs/architecture.md`: รอเลือกทาง (ก) สร้างกราฟ depcruise ใหม่ทั้งไฟล์ หรือ (ข) เขียนเอกสารสรุปแยก
+  - `docs/architecture.md` (ตัดสินแล้ว) 8 ธ.ค.: เขียนทับด้วยภาพตอนรัน · กราฟ dependency generate ใหม่เมื่อต้องการ
   - หนี้เข้ารีวิวข้อ ②: เทส race เก็บแค่ `String(error)` ไม่มี `error.cause.code` จึงยืนยันไม่ได้ว่า mutation A ล้มด้วย unique violation
   - ข้อมูลความเข้ากันใน `seed-data.ts` เป็นกฎ placeholder (TODO รอ content design จริง) ไม่พบแหล่งอ้างอิงใน repo เทสล็อกแค่จำนวนรวม ความสมมาตร และคู่ตัวอย่าง ไม่ได้ล็อกรายการครบ 16 type
 - ถัดไป: รีวิวโค้ดและความปลอดภัยของ backend ทั้งหมด (415, rate-limit SD-1)
