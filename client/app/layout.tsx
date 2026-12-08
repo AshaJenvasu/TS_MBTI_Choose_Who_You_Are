@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Providers } from "./providers";
+import { Providers } from "@/shared/providers/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {

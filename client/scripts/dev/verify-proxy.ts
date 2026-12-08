@@ -8,7 +8,7 @@
 // Exit code: 0 = all four passed, 1 = a check failed, 2 = 1-3 passed but 4 was skipped.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { QuestionsResponse } from "../../lib/questions.ts";
+import { QuestionsResponse } from "../../features/assessment/schemas/list-questions.schema.ts";
 
 const CLIENT_DIR = fileURLToPath(new URL("../..", import.meta.url));
 const STUB_URL = "http://127.0.0.1:8799";

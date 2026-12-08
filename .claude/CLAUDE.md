@@ -17,7 +17,7 @@ BOUNDED CONTEXTS:
 - SharedResultView = มุมมองผลที่แชร์ แบบ Anonymous เสมอ (mbtiType, character, house, goldenPair) ไม่มีชื่อ/ข้อมูลส่วนตัว/id ภายใน
 - CompatibilityLabel = ป้ายความเข้ากันของ 2 type: SAME_TYPE / GOLDEN_PAIR / COMPATIBLE / CHALLENGING / NEUTRAL (ตัดสินตามลำดับนี้ โดย COMPATIBLE/CHALLENGING มาจากตาราง mbti_type_compatibility)
   LATEST EVENT FLOW: เจ้าของผล → ShareResultLink (POST /api/share, X-Guest-Token หรือ session) → ShareLinkGenerated (201 ใหม่ / 200 ลิงก์เดิม, 1 ผล = 1 ลิงก์); Visitor → ViewSharedResult (GET /api/share/:shareToken, public) → SharedResultViewed (Anonymous view); Visitor (มีผลของตัวเอง) → CompareWithSharedResult (GET /api/share/:shareToken/compare?myResultId) → CompatibilityCalculated ({ label, myType, theirType }) | ไม่มี proof → 400 AUTH_REQUIRED | token ไม่พบ → 404 SHARE_NOT_FOUND | ไม่ใช่เจ้าของ/ไม่มีผล → 404 RESULT_NOT_FOUND
-  CURRENT FEATURE: FE-0 Frontend Foundation เสร็จ (2026-12-08): client/ (vinext) + dev proxy /api (ADR-007) · ถัดไป: Epic ④ Frontend (ธีมตาม DESIGN.md) · หนี้ก่อน deploy: 8-1, 2-1, 7-1/SD-1, 3-2, D-1 · ดู .scratch/frontend-foundation/HANDOFF.md, .scratch/code-review/HANDOFF.md
+  CURRENT FEATURE: FE-1 โครงโฟลเดอร์ client/ เสร็จ (2026-12-08): app/ บาง + features/<context>/ + shared/ (ต่อจาก FE-0: vinext + dev proxy /api, ADR-007) · ถัดไป: Epic ④ Frontend (ธีมตาม DESIGN.md) · หนี้ก่อน deploy: 8-1, 2-1, 7-1/SD-1, 3-2, D-1 · ดู .scratch/fe-1/HANDOFF.md, .scratch/code-review/HANDOFF.md
 
 ## Working style
 
@@ -92,8 +92,28 @@ BOUNDED CONTEXTS:
 
 ## client/ (Frontend)
 
-- โครงสร้าง: `app/` (หน้า Next.js + `providers.tsx`) · `components/` · `lib/` (เรียก API + Zod) · `scripts/dev/proxy-stub.ts` (dev เท่านั้น) · config: `next.config.ts` (proxy), `vite.config.ts`, `cloudflare.config.ts`, `vitest.config.ts` · แยก `package.json` และ `bun.lock` จาก `server/`
-- คำสั่ง (ใน `client/`): `bun run dev` · `bun run test` · `bun run typecheck` · `bun run proxy-stub` · หน้าที่เรียก API ต้องเปิด `cd server && bun run dev` ด้วย
+- โครงสร้าง (Screaming Architecture + Package by Feature แบบ ADR-004 · รายละเอียด client ใน ADR-008):
+  ```text
+  client/
+  ├── app/                    # routing ของ Next.js: layout.tsx, page.tsx, globals.css
+  ├── features/assessment/    # Bounded Context ชื่อเดียวกับ server/src
+  │   ├── api/                # questions.ts + เทส
+  │   ├── components/         # questions-smoke-screen.tsx, questions-smoke.tsx + เทส
+  │   └── schemas/            # list-questions.schema.ts
+  ├── shared/providers/       # providers.tsx
+  └── scripts/dev/            # proxy-stub.ts, verify-proxy.ts
+  ```
+  - config อยู่ root: `next.config.ts` (proxy), `vite.config.ts`, `cloudflare.config.ts`, `vitest.config.ts` · `package.json` และ `bun.lock` แยกจาก `server/`
+- **กฎ: ไฟล์ใหม่วางใน `features/<context>/` หรือ `shared/` · `app/` บางที่สุด แค่ประกอบ feature เข้า route ห้ามมี logic**
+  - `app/.../page.tsx` = บอก route แล้วเรียก screen 1 ตัว
+  - `features/<ctx>/components/*-screen.tsx` = ดึงข้อมูล + ประกอบหน้า + loading/error/empty
+  - component อื่น (`features/<ctx>/components/`, `shared/ui/`) = รับ props อย่างเดียว ไม่ดึง API · ใช้ ≥ 2 context → `shared/ui/`
+  - ไฟล์ `questions-smoke*` เป็นของชั่วคราวจาก FE-0 ไม่ตรงกฎ screen/props ห้ามใช้เป็นตัวอย่าง · ลบเมื่อมี screen จริงของ assessment
+  - ใน `features/<context>/` มีได้: `components/`, `hooks/`, `api/`, `schemas/` · `shared/` เก็บของที่ใช้ข้าม context (`ui/`, `providers/`, `utils/`) · สร้างโฟลเดอร์เมื่อมีของจริงเท่านั้น
+  - "schema" = Zod validation ความหมายเดียวกับฝั่ง server (โฟลเดอร์ฝั่ง client ชื่อ `schemas/`)
+  - ห้ามตั้ง top-level ตามหน้าจอหรือชนิดไฟล์ (เช่น `quiz/`, `components/`, `lib/`)
+- scripts/ = เครื่องมือ dev ไม่ใช่โค้ดแอป ไม่ถูก import จากโค้ดแอป · ข้อยกเว้นนี้ใช้กับ scripts/ เท่านั้น
+- คำสั่ง (ใน `client/`): `bun run dev` · `bun run test` · `bun run typecheck` · `bun run proxy-stub` · `bun run proxy:verify` (ปิด dev server ก่อน · ข้อ 4 ต้องเปิด API จริง ไม่เปิด = ข้าม, exit 2) · หน้าที่เรียก API ต้องเปิด `cd server && bun run dev` ด้วย
 - proxy: `/api/*` ไป API ตาม `rewrites` ใน `next.config.ts` ปลายทางคือ env `API_PROXY_TARGET` (ค่าเริ่มต้น `http://127.0.0.1:8787`) ทดสอบกับ stub: `API_PROXY_TARGET=http://127.0.0.1:8799`
 - พอร์ต dev `5173` (ไม่ได้ตั้ง `strictPort`: ถ้าพอร์ตถูกใช้อยู่จะย้ายไป `5174`) · รัน dev ซ้อนในโปรเจกต์เดียวกันไม่ได้ (Vite ฟ้องว่ามี process อยู่แล้ว)
 - **กฎ: หน้าและ route ของ Next.js ห้ามใช้ path ที่ขึ้นต้น `/api`** (เป็นของ API ทั้งหมด, ADR-007)

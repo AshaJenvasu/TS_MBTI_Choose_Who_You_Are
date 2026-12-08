@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, RefreshCw } from "lucide-react";
-import { fetchQuestions } from "@/lib/questions";
+import { fetchQuestions } from "@/features/assessment/api/questions";
 
 /** Smoke test of the whole pipe: browser → /api proxy → Hono. Not a real screen. */
 export function QuestionsSmoke() {
