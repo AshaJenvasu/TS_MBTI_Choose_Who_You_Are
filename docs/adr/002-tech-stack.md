@@ -52,3 +52,13 @@
 - https://developers.cloudflare.com/hyperdrive/concepts/connection-lifecycle
 - https://better-auth.com/docs/guides/cloudflare
 - `.scratch/workers-compat/REPORT.md` (สำรวจโค้ดก่อนตัดสินใจ)
+
+## หมายเหตุ 2026-12-08: ยอมรับ prerelease ของฝั่งหน้าบ้าน
+
+- **ตัดสินแล้ว:** pin ตรงตัว 3 ตัว: `vinext 1.4.7` (beta), `@cloudflare/vite-plugin 2.0.0-rc.9`, `cf 1.0.0-rc.7`
+- **ผลตรวจ `cf`:** ของ Cloudflare จริง (maintainer ชุดเดียวกับ `wrangler`, provenance ชี้ `github.com/cloudflare/cf`; อ่านจาก metadata ไม่ได้ verify ลายเซ็นเอง)
+- **เหตุผล:** `vinext` คือ adapter ที่ ADR นี้เลือก · plugin รุ่น 1 ไม่เห็น `cloudflare.config.ts` (dev ตอบ 404 ทุกหน้า) · ไฟล์นั้น import `cf/config`
+- **จุดทบทวน:** (ก) ตอนปิด Epic ④ (ข) ก่อน D-1 ตรวจว่าเอกสารทางการของ Cloudflare (https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/) และ README ของ vinext ยังเขียน beta หรือ experimental ไหม และมีรุ่นใหม่ไหม (2026-12-08: เอกสาร Cloudflare เขียน "vinext is in beta." ส่วน README ใน package ไม่มีป้ายของ vinext เอง)
+  - ยกเวอร์ชันเฉพาะเมื่อพ้น beta หรือเจอบั๊กที่รุ่นใหม่แก้ แล้วรันเทสทั้งชุด + proxy 4 ข้อซ้ำ · ที่ D-1 ให้ลอง `cf` rc.9 คู่กับ plugin rc.9
+- **เงื่อนไขหยุด:** ถ้า D-1 ล้มเพราะกลุ่มนี้ ให้ทบทวนเฟรมเวิร์ก
+- รายละเอียด: `.scratch/frontend-foundation/HANDOFF.md`

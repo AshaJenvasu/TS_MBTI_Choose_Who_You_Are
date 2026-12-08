@@ -49,3 +49,12 @@ session ใช้ cookie `SameSite=Lax` ถ้าหน้าบ้านกั�
 - หนี้ "ข้อความคำถามจริงต้องเสร็จก่อน deploy" ปิดแล้ว: `GET /api/questions` ส่งข้อความจริง 24 ข้อ ข้อความในหัวข้อ 3 และหัวข้อหนี้ที่ว่าเป็น `Placeholder question N` ล้าสมัยแล้ว
 - เทส `list-questions.controllers.test.ts` ล็อกข้อความจริงแบบตรงตัว เปลี่ยนถ้อยคำต้องแก้คู่กัน
 - หนี้อีก 2 ข้อ (IP หลัง proxy และการเรียก API ข้าม proxy) ยังค้าง
+
+## หมายเหตุอัปเดต (2026-12-08): dev proxy มีแล้วใน `client/`
+- หัวข้อ 4 ("ยังไม่มีโค้ด proxy", "ยังไม่ได้ทดสอบ") ล้าสมัยสำหรับ dev: ใช้ `rewrites` ใน `client/next.config.ts` ปลายทาง `API_PROXY_TARGET` (ค่าเริ่มต้น `http://127.0.0.1:8787`) พอร์ต dev `5173` (ไม่ล็อก ถ้าถูกใช้อยู่จะย้ายพอร์ต)
+- พิสูจน์ 4 รายการ (ไม่ใช่ 4 bullet ของหัวข้อ 4) รันซ้ำด้วย `cd client && bun run proxy:verify`
+  - 1–3 ด้วย stub: `Origin` + `Cookie` ถึงปลายทาง · `Set-Cookie` 2 ตัวกลับครบ attribute · 302 กลับถึง client โดย proxy ไม่ตาม
+  - 4 ด้วย API จริง: `GET /api/questions` ได้ body ตรงกับยิงตรง และได้ 24 ข้อ
+- **ยังไม่ได้ทดสอบ:** บน Workers · `BETTER_AUTH_URL` / redirect URI ยังไม่ได้ทำ
+- หัวข้อ 2: เหตุผล "ยังไม่มี client" ล้าสมัย (ยังไม่มี alias เหมือนเดิม)
+- **หนี้ของ SD-1 (วัดบน dev server 2026-12-08 ไม่มีเทสถาวร):** `X-Forwarded-For` และ `X-Real-IP` ที่ client ส่งมาเองผ่านถึง API ตามค่าเดิม ห้ามเชื่อค่าเหล่านี้

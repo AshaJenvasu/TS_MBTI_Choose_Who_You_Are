@@ -1,0 +1,7 @@
+@import "tailwindcss";
+/* daisyUI with its default theme. The DESIGN.md theme comes with the real UI. */
+@plugin "daisyui";
+
+body {
+  margin: 0;
+}

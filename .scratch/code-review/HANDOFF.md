@@ -71,3 +71,6 @@
 - `db:migrate`: ลองกรณีพอร์ตปิดกรณีเดียว (drizzle-kit 0.31.11 รันด้วย node, config สำเนาใน scratch ที่ไม่มี fallback) โฮสต์/ผู้ใช้/รหัส/URL ไม่หลุด, exit 1 แต่ไม่บอกสาเหตุเลย · ยังไม่ได้ลอง DNS ล้ม, รหัสผิด, URL ผิดรูป
 - `dev.ts` (อ่านโค้ดอย่างเดียว): ไม่ต่อฐานตอนสตาร์ท แต่ error ตอน request เข้า `console.error(redactForLog(err))` ซึ่งปิดแค่ query params และยังเก็บ message ของ driver (`errors.ts`) จึงน่าจะมีโฮสต์/ชื่อผู้ใช้ใน log ของ server ได้ ไม่ถึง client · ยังไม่ได้ทดสอบ · ควรดูก่อน deploy
 - `generate-erd.ts` (อ่านโค้ดอย่างเดียว): ไม่ต่อฐาน
+
+## หมายเหตุ 2026-12-08: รายการที่แก้แล้ว (ย้ายจาก CURRENT FEATURE ใน `.claude/CLAUDE.md`)
+- แก้แล้ว: 1-1, 1-2, 1-3, 7-2, 7-3, 3-1, 3-3, 5-1, 4-2, 7-5 (4-2 และ 7-5 คือรอบ origin เดียว + `/api` + questions ด้านบน)

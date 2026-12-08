@@ -17,7 +17,7 @@ BOUNDED CONTEXTS:
 - SharedResultView = มุมมองผลที่แชร์ แบบ Anonymous เสมอ (mbtiType, character, house, goldenPair) ไม่มีชื่อ/ข้อมูลส่วนตัว/id ภายใน
 - CompatibilityLabel = ป้ายความเข้ากันของ 2 type: SAME_TYPE / GOLDEN_PAIR / COMPATIBLE / CHALLENGING / NEUTRAL (ตัดสินตามลำดับนี้ โดย COMPATIBLE/CHALLENGING มาจากตาราง mbti_type_compatibility)
   LATEST EVENT FLOW: เจ้าของผล → ShareResultLink (POST /api/share, X-Guest-Token หรือ session) → ShareLinkGenerated (201 ใหม่ / 200 ลิงก์เดิม, 1 ผล = 1 ลิงก์); Visitor → ViewSharedResult (GET /api/share/:shareToken, public) → SharedResultViewed (Anonymous view); Visitor (มีผลของตัวเอง) → CompareWithSharedResult (GET /api/share/:shareToken/compare?myResultId) → CompatibilityCalculated ({ label, myType, theirType }) | ไม่มี proof → 400 AUTH_REQUIRED | token ไม่พบ → 404 SHARE_NOT_FOUND | ไม่ใช่เจ้าของ/ไม่มีผล → 404 RESULT_NOT_FOUND
-  CURRENT FEATURE: code review backend (`.scratch/code-review/REPORT.md`: ไม่มี Critical/High) · แก้แล้ว: 1-1, 1-2, 1-3, 7-2, 7-3, 3-1, 3-3, 5-1, 4-2, 7-5 · ทุก route อยู่ใต้ `/api` + origin เดียว ไม่เปิด CORS (ADR-007) · ข้อความคำถามจริง 24 ข้อใส่แล้ว (2026-12-04) · ถัดไป: กลุ่มก่อน deploy (8-1 driver ของ Neon, 2-1 seed, 7-1 rate-limit SD-1 ต้องอ่าน IP จริงหลัง proxy, 3-2) ดู `.scratch/code-review/HANDOFF.md`
+  CURRENT FEATURE: FE-0 Frontend Foundation เสร็จ (2026-12-08): client/ (vinext) + dev proxy /api (ADR-007) · ถัดไป: Epic ④ Frontend (ธีมตาม DESIGN.md) · หนี้ก่อน deploy: 8-1, 2-1, 7-1/SD-1, 3-2, D-1 · ดู .scratch/frontend-foundation/HANDOFF.md, .scratch/code-review/HANDOFF.md
 
 ## Working style
 
@@ -89,3 +89,12 @@ BOUNDED CONTEXTS:
 - `void promise` ผ่านกฎได้ (ยังไม่ห้าม)
 - ESLint: ยังไม่ใช้ เพราะ typescript-eslint ไม่รองรับ TS 7.0.2 ให้ประเมินใหม่เมื่อ TS 7.1 stable และ typescript-eslint รองรับ (trigger เดียวกับหมายเหตุ depcruise)
 - หลักฐาน: `.scratch/tooling-biome/HANDOFF.md`
+
+## client/ (Frontend)
+
+- โครงสร้าง: `app/` (หน้า Next.js + `providers.tsx`) · `components/` · `lib/` (เรียก API + Zod) · `scripts/dev/proxy-stub.ts` (dev เท่านั้น) · config: `next.config.ts` (proxy), `vite.config.ts`, `cloudflare.config.ts`, `vitest.config.ts` · แยก `package.json` และ `bun.lock` จาก `server/`
+- คำสั่ง (ใน `client/`): `bun run dev` · `bun run test` · `bun run typecheck` · `bun run proxy-stub` · หน้าที่เรียก API ต้องเปิด `cd server && bun run dev` ด้วย
+- proxy: `/api/*` ไป API ตาม `rewrites` ใน `next.config.ts` ปลายทางคือ env `API_PROXY_TARGET` (ค่าเริ่มต้น `http://127.0.0.1:8787`) ทดสอบกับ stub: `API_PROXY_TARGET=http://127.0.0.1:8799`
+- พอร์ต dev `5173` (ไม่ได้ตั้ง `strictPort`: ถ้าพอร์ตถูกใช้อยู่จะย้ายไป `5174`) · รัน dev ซ้อนในโปรเจกต์เดียวกันไม่ได้ (Vite ฟ้องว่ามี process อยู่แล้ว)
+- **กฎ: หน้าและ route ของ Next.js ห้ามใช้ path ที่ขึ้นต้น `/api`** (เป็นของ API ทั้งหมด, ADR-007)
+- เวอร์ชันกลุ่ม vinext pin ตรงตัว ห้ามเติม `^` จุดทบทวนและเงื่อนไขหยุดอยู่ใน ADR-002 (หมายเหตุ 2026-12-08)
