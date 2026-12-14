@@ -1,0 +1,110 @@
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
+
+// Rules of CLAUDE.md that a machine can hold. Each scanner takes the folder as an argument,
+// so the "does it catch a bad case" tests run on a fixture in the temp dir, never on src.
+const CLIENT_DIR = fileURLToPath(new URL(".", import.meta.url));
+
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : [path];
+  });
+}
+
+/** Folders of the app router whose route path starts with /api (route groups in () do not count). */
+function apiRouteDirs(appDir: string): string[] {
+  const found: string[] = [];
+  const visit = (dir: string, isRoot: boolean) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const isGroup = entry.name.startsWith("(") && entry.name.endsWith(")");
+      if (isRoot && entry.name === "api") found.push(join(dir, entry.name));
+      visit(join(dir, entry.name), isRoot && isGroup);
+    }
+  };
+  visit(appDir, true);
+  return found;
+}
+
+const COLOUR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/;
+
+/** App source (not tests) that writes a colour value. Colours live in app/globals.css only. */
+function colourLiterals(dir: string): string[] {
+  return walk(dir)
+    .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+    .filter((file) => COLOUR_LITERAL.test(readFileSync(file, "utf8")))
+    .map((file) => relative(dir, file).replaceAll("\\", "/"));
+}
+
+const scratch: string[] = [];
+function fixture(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "client-rules-"));
+  scratch.push(dir);
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(join(dir, name, ".."), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
+  return dir;
+}
+afterAll(() => {
+  for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+});
+
+describe("rule: no page or route starts with /api (ADR-007)", () => {
+  it("the scanner finds app/api and (group)/api, not apiary or nested api", () => {
+    const dir = fixture({
+      "api/route.ts": "",
+      "(site)/api/route.ts": "",
+      "apiary/page.tsx": "",
+      "quiz/api/page.tsx": "",
+    });
+    expect(apiRouteDirs(dir).map((d) => relative(dir, d).replaceAll("\\", "/")).sort()).toEqual([
+      "(site)/api",
+      "api",
+    ]);
+  });
+
+  it("client/app has none", () => {
+    expect(apiRouteDirs(join(CLIENT_DIR, "app"))).toEqual([]);
+  });
+});
+
+describe("rule: components use tokens, never a colour value", () => {
+  it("the scanner finds hex, rgb(), hsl() and oklch(), not a plain id", () => {
+    const dir = fixture({
+      "a.tsx": 'const x = "#241719";',
+      "b.tsx": 'const y = "text-[#f6ecdd]";',
+      "c.ts": "const z = `rgb(0 0 0)`;",
+      "d.tsx": "const w = 'oklch(50% 0 0)';",
+      "ok.tsx": 'const link = "#main-content"; const c = "bg-base-100 text-muted";',
+      "skipped.test.tsx": 'const t = "#ffffff";',
+    });
+    expect(colourLiterals(dir).sort()).toEqual(["a.tsx", "b.tsx", "c.ts", "d.tsx"]);
+  });
+
+  it.each(["app", "features", "shared"])("client/%s has none", (folder) => {
+    expect(colourLiterals(join(CLIENT_DIR, folder))).toEqual([]);
+  });
+});
+
+describe("rule: Button is a client component", () => {
+  // It wraps onClick in a function. A server screen (design-screen) renders it, and React then
+  // fails at request time with "Event handlers cannot be passed to Client Component props".
+  it("shared/ui/button.tsx starts with 'use client'", () => {
+    const source = readFileSync(join(CLIENT_DIR, "shared/ui/button.tsx"), "utf8");
+    expect(source.trimStart().startsWith('"use client"')).toBe(true);
+  });
+});
+
+describe("rule: the FE-0 smoke page is gone", () => {
+  it("no questions-smoke file is left in the client", () => {
+    const left = ["app", "features", "shared"].flatMap((folder) =>
+      walk(join(CLIENT_DIR, folder)).filter((file) => file.includes("questions-smoke")),
+    );
+    expect(left.map((file) => relative(CLIENT_DIR, file))).toEqual([]);
+  });
+});

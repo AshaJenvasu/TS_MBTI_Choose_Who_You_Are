@@ -95,20 +95,23 @@ BOUNDED CONTEXTS:
 - โครงสร้าง (Screaming Architecture + Package by Feature แบบ ADR-004 · รายละเอียด client ใน ADR-008):
   ```text
   client/
-  ├── app/                    # routing ของ Next.js: layout.tsx, page.tsx, globals.css
+  ├── app/                    # routing ของ Next.js: layout.tsx, page.tsx, globals.css (ธีม + token สี), quiz/, design/ (dev only)
   ├── features/assessment/    # Bounded Context ชื่อเดียวกับ server/src
   │   ├── api/                # questions.ts + เทส
-  │   ├── components/         # questions-smoke-screen.tsx, questions-smoke.tsx + เทส
-  │   └── schemas/            # list-questions.schema.ts
+  │   ├── components/         # quiz-screen.tsx + component ของหน้าทำแบบทดสอบ + เทส
+  │   ├── hooks/              # ลำดับคำถาม · ความคืบหน้า · คำตอบร่างใน localStorage + เทส
+  │   └── schemas/            # list-questions.schema.ts, draft-answers.schema.ts
   ├── shared/providers/       # providers.tsx
+  ├── shared/ui/              # button.tsx, design-screen.tsx (หน้า /design) + เทส
   └── scripts/dev/            # proxy-stub.ts, verify-proxy.ts
   ```
   - config อยู่ root: `next.config.ts` (proxy), `vite.config.ts`, `cloudflare.config.ts`, `vitest.config.ts` · `package.json` และ `bun.lock` แยกจาก `server/`
+  - `rules.test.ts` (root) ล็อกกฎด้วยเครื่อง: ไม่มี route ขึ้นต้น `/api` · ไม่มีค่าสี (hex/rgb/hsl/oklch) ใน ts/tsx ของ `app/` `features/` `shared/` (ค่าสีอยู่ `app/globals.css` ที่เดียว) · ไม่มีไฟล์ `questions-smoke*`
+  - `/design` = หน้า component dev only: `app/design/page.tsx` เรียก `notFound()` เมื่อ `NODE_ENV=production`
 - **กฎ: ไฟล์ใหม่วางใน `features/<context>/` หรือ `shared/` · `app/` บางที่สุด แค่ประกอบ feature เข้า route ห้ามมี logic**
   - `app/.../page.tsx` = บอก route แล้วเรียก screen 1 ตัว
   - `features/<ctx>/components/*-screen.tsx` = ดึงข้อมูล + ประกอบหน้า + loading/error/empty
   - component อื่น (`features/<ctx>/components/`, `shared/ui/`) = รับ props อย่างเดียว ไม่ดึง API · ใช้ ≥ 2 context → `shared/ui/`
-  - ไฟล์ `questions-smoke*` เป็นของชั่วคราวจาก FE-0 ไม่ตรงกฎ screen/props ห้ามใช้เป็นตัวอย่าง · ลบเมื่อมี screen จริงของ assessment
   - ใน `features/<context>/` มีได้: `components/`, `hooks/`, `api/`, `schemas/` · `shared/` เก็บของที่ใช้ข้าม context (`ui/`, `providers/`, `utils/`) · สร้างโฟลเดอร์เมื่อมีของจริงเท่านั้น
   - "schema" = Zod validation ความหมายเดียวกับฝั่ง server (โฟลเดอร์ฝั่ง client ชื่อ `schemas/`)
   - ห้ามตั้ง top-level ตามหน้าจอหรือชนิดไฟล์ (เช่น `quiz/`, `components/`, `lib/`)

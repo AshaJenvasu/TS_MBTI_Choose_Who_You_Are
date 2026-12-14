@@ -1,7 +1,66 @@
 @import "tailwindcss";
-/* daisyUI with its default theme. The DESIGN.md theme comes with the real UI. */
-@plugin "daisyui";
+@plugin "daisyui" {
+  themes: false;
+  logs: false;
+}
+
+/* Theme B "candle hall" (DESIGN.md). This file is the only place a colour value is written. */
+@plugin "daisyui/theme" {
+  name: "hall";
+  default: true;
+  color-scheme: dark;
+  --color-base-100: #241719;
+  --color-base-200: #33222a;
+  --color-base-300: #42303a;
+  --color-base-content: #f6ecdd;
+  --color-primary: #f6ecdd;
+  --color-primary-content: #241719;
+  --color-error: #ff9c8f;
+  --color-error-content: #241719;
+  --color-success: #8fd6a8;
+  --color-success-content: #241719;
+  --color-warning: #f0b566;
+  --color-warning-content: #241719;
+  --radius-field: 999px;
+  --radius-box: 16px;
+  --radius-selector: 8px;
+  --size-field: 0.25rem;
+  --size-selector: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --color-muted: #cdb9a8;
+  --color-line: #5a424b;
+  --color-control: #9a7f8b;
+
+  --font-sans: var(--font-plex), "IBM Plex Sans Thai Looped", sans-serif;
+  --font-heading: var(--font-trirong), "Trirong", serif;
+
+  --text-display: 2.5rem;
+  --text-display--line-height: 1.3;
+  --text-h1: 1.75rem;
+  --text-h1--line-height: 1.45;
+  --text-h2: 1.375rem;
+  --text-h2--line-height: 1.6;
+  --text-body: 1rem;
+  --text-body--line-height: 1.8;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.7;
+}
 
 body {
   margin: 0;
+  background-color: var(--color-base-100);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.8;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }

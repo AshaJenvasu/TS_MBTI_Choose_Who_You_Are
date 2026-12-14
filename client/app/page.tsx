@@ -1,6 +1,6 @@
-import { QuestionsSmokeScreen } from "@/features/assessment/components/questions-smoke-screen";
+import { redirect } from "next/navigation";
 
-// Smoke page. Page routes must never start with /api (ADR-007): that prefix belongs to the API.
+// F1-4 puts the intro door here. Until then the first page is the quiz.
 export default function Home() {
-  return <QuestionsSmokeScreen />;
+  redirect("/quiz");
 }

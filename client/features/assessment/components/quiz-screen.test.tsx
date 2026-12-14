@@ -1,0 +1,322 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DRAFT_STORAGE_KEY } from "@/features/assessment/schemas/draft-answers.schema";
+import { QuizScreen } from "./quiz-screen";
+
+const questions = Array.from({ length: 24 }, (_, i) => ({ id: i + 1, text: `คำถามที่ ${i + 1}` }));
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function stubQuestions(body: unknown = { questions }, status = 200) {
+  const fake = vi.fn(() => Promise.resolve(jsonResponse(body, status)));
+  vi.stubGlobal("fetch", fake);
+  return fake;
+}
+
+function renderScreen() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <QuizScreen />
+    </QueryClientProvider>,
+  );
+  return { ...view, client };
+}
+
+/** What happens when the tab comes back to the front: react-query asks for the questions again. */
+async function failingRefetch(client: QueryClient) {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("fetch failed"))));
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ["questions"] });
+    // react-query tells the screen on a timer, not at once: let that timer run inside act.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+  // The test means nothing unless the reload really failed while the old questions were kept.
+  const state = client.getQueryState(["questions"]);
+  expect(state?.status).toBe("error");
+  expect(state?.data).toBeTruthy();
+}
+
+const radios = () => screen.getAllByRole("radio") as HTMLInputElement[];
+const answer = (value: number) => fireEvent.click(radios()[value - 1]!);
+const next = () => fireEvent.click(screen.getByRole("button", { name: "ข้อถัดไป" }));
+const submit = () => screen.getByRole("button", { name: "ส่งคำตอบ" }) as HTMLButtonElement;
+
+async function ready() {
+  await screen.findByRole("radiogroup");
+}
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("QuizScreen: loading and failing (AC2)", () => {
+  it("shows a loading state while the questions are on the way", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
+    renderScreen();
+    expect(screen.getByRole("status").textContent).toMatch(/กำลังโหลดคำถาม/);
+  });
+
+  it.each([
+    ["a server error", () => stubQuestions({ error: { code: "INTERNAL_SERVER_ERROR" } }, 500)],
+    [
+      "no network",
+      () => vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("fetch failed")))),
+    ],
+    ["a body of the wrong shape", () => stubQuestions({ questions: [{ id: 1 }] })],
+  ])("shows a Thai message and a retry button on %s", async (_name, arrange) => {
+    arrange();
+    renderScreen();
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/โหลดคำถามไม่สำเร็จ/);
+    expect(screen.getByRole("button", { name: "ลองใหม่" })).toBeTruthy();
+  });
+
+  it("shows a Thai message and a retry button for an empty list", async () => {
+    stubQuestions({ questions: [] });
+    renderScreen();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/ยังไม่มีคำถาม/);
+    expect(screen.getByRole("button", { name: "ลองใหม่" })).toBeTruthy();
+  });
+
+  it("asks the server again when retry is pressed, and then shows the quiz", async () => {
+    const fake = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: {} }, 500))
+      .mockResolvedValueOnce(jsonResponse({ questions }));
+    vi.stubGlobal("fetch", fake);
+    renderScreen();
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "ลองใหม่" }));
+    await ready();
+    expect(fake).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("QuizScreen: answering (AC1)", () => {
+  it("shows one question with the five Thai labels", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(screen.getByRole("radiogroup", { name: "คำถามที่ 1" })).toBeTruthy();
+    const labels = ["ไม่เห็นด้วยเลย", "ไม่ค่อยเห็นด้วย", "เฉยๆ", "ค่อนข้างเห็นด้วย", "เห็นด้วยมาก"];
+    expect(radios().map((r) => r.labels?.[0]?.textContent?.replace(/\s+/g, ""))).toEqual(
+      labels.map((text, i) => `${i + 1}${text}`),
+    );
+  });
+
+  it("shows the progress as answered/total and moves it when an answer is picked", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(screen.getByText("ตอบแล้ว 0/24")).toBeTruthy();
+    answer(4);
+    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+    expect(radios()[3]!.checked).toBe(true);
+  });
+
+  it("shows which question is on screen", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(screen.getByText("ข้อ 1 จาก 24")).toBeTruthy();
+  });
+
+  it("does not show the questions in id order (axes are not in a row)", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(screen.getByRole("radiogroup").getAttribute("aria-labelledby")).toBeTruthy();
+    expect(screen.getByText("คำถามที่ 1")).toBeTruthy();
+    next();
+    expect(screen.getByText("คำถามที่ 7")).toBeTruthy();
+    expect(screen.queryByText("คำถามที่ 2")).toBeNull();
+  });
+
+  it("goes back to the question before, with its answer kept", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    answer(2);
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "ข้อก่อนหน้า" }));
+    expect(screen.getByText("คำถามที่ 1")).toBeTruthy();
+    expect(radios()[1]!.checked).toBe(true);
+  });
+
+  it("cannot go before the first question", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect((screen.getByRole("button", { name: "ข้อก่อนหน้า" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it("answers are radios of one group, so the keyboard works (AC4)", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    const all = radios();
+    expect(all).toHaveLength(5);
+    expect(new Set(all.map((r) => r.name)).size).toBe(1);
+    expect(all.every((r) => r.type === "radio")).toBe(true);
+  });
+});
+
+describe("QuizScreen: sending is closed until all 24 are answered (AC3)", () => {
+  it("is disabled and says how many are left", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(submit().disabled).toBe(true);
+    expect(screen.getByText("เหลืออีก 24 ข้อ")).toBeTruthy();
+    answer(3);
+    expect(screen.getByText("เหลืออีก 23 ข้อ")).toBeTruthy();
+  });
+
+  it("opens after the 24th answer", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    for (let i = 0; i < 24; i++) {
+      answer(3);
+      if (i < 23) next();
+    }
+    expect(screen.getByText("ตอบแล้ว 24/24")).toBeTruthy();
+    expect(submit().disabled).toBe(false);
+    expect(screen.queryByText(/เหลืออีก/)).toBeNull();
+  });
+});
+
+describe("QuizScreen: remembering the answers (AC18)", () => {
+  it("keeps the answers and the progress after a reload", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    answer(5);
+    next();
+    answer(2);
+    cleanup();
+
+    renderScreen();
+    await ready();
+    expect(screen.getByText("ตอบแล้ว 2/24")).toBeTruthy();
+    // The reader lands on the first question without an answer, not on the first one.
+    expect(screen.getByText("คำถามที่ 13")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "ข้อก่อนหน้า" }));
+    expect(radios()[1]!.checked).toBe(true);
+  });
+
+  it("saves under the draft key", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    answer(4);
+    expect(JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) ?? "null")).toEqual({
+      version: 1,
+      answers: { "1": 4 },
+    });
+  });
+});
+
+describe("QuizScreen: a reload in the background fails after the questions came", () => {
+  it("keeps the question on screen and the answers, with no error page", async () => {
+    stubQuestions();
+    const { client } = renderScreen();
+    await ready();
+    answer(4);
+    next();
+    answer(2);
+    next();
+
+    await failingRefetch(client);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("คำถามที่ 13")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 2/24")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "ข้อก่อนหน้า" }));
+    expect(radios()[1]!.checked).toBe(true);
+  });
+
+  it("keeps the answers when localStorage cannot be used (they live only in memory)", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    stubQuestions();
+    const { client } = renderScreen();
+    await ready();
+    answer(5);
+    next();
+    answer(1);
+
+    await failingRefetch(client);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("ตอบแล้ว 2/24")).toBeTruthy();
+    expect(screen.getByText("ข้อ 2 จาก 24")).toBeTruthy();
+    expect(radios()[0]!.checked).toBe(true);
+  });
+
+  it("still lets the reader answer after the failed reload", async () => {
+    stubQuestions();
+    const { client } = renderScreen();
+    await ready();
+    await failingRefetch(client);
+    answer(3);
+    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+  });
+});
+
+describe("QuizScreen: a draft that cannot be used (AC19)", () => {
+  it("opens an empty quiz when the saved text is not JSON, and still takes answers", async () => {
+    localStorage.setItem(DRAFT_STORAGE_KEY, "{oops");
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(screen.getByText("ตอบแล้ว 0/24")).toBeTruthy();
+    answer(3);
+    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+  });
+
+  it("drops an answer whose id is not a question now and keeps the others", async () => {
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({ version: 1, answers: { "1": 3, "999": 4, "2": 9 } }),
+    );
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+  });
+
+  it("still works when localStorage throws on every use", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    stubQuestions();
+    renderScreen();
+    await ready();
+    answer(5);
+    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+  });
+});

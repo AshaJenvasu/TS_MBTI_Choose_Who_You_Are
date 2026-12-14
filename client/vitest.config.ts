@@ -5,7 +5,11 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   // tsconfig has jsx: "preserve" (vinext compiles it); tests need it compiled.
   oxc: { jsx: { runtime: "automatic" } },
-  resolve: { tsconfigPaths: true }, // the "@/*" alias of tsconfig.json
+  resolve: {
+    tsconfigPaths: true, // the "@/*" alias of tsconfig.json
+    // vinext maps next/navigation to its shim at build time; tests need the same name to resolve.
+    alias: { "next/navigation": "vinext/shims/navigation" },
+  },
   test: {
     environment: "node",
     include: ["**/*.test.{ts,tsx}"],
