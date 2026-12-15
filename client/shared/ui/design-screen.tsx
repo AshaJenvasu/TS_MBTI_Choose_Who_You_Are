@@ -5,7 +5,7 @@ const VARIANTS: readonly ButtonVariant[] = ["primary", "secondary"];
 /** Component sheet, dev only (the route returns 404 in production). Every button is the real one. */
 export function DesignScreen() {
   return (
-    <main className="mx-auto w-full max-w-120 px-4 py-8 md:max-w-3xl md:py-12">
+    <main className="mx-auto w-full max-w-120 px-4 py-8 md:py-12">
       <h1 className="mb-2 font-heading text-h1 font-bold">Design · ปุ่ม</h1>
       <p className="mb-8 text-small text-muted">
         state ที่ต้องใช้เมาส์หรือคีย์บอร์ดดูที่ปุ่ม "ปกติ": hover = วางเมาส์ · pressed = กดค้าง · focus

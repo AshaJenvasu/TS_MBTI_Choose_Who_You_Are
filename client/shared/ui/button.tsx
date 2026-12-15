@@ -19,7 +19,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
     "bg-primary text-primary-content enabled:not-aria-busy:hover:bg-[color-mix(in_srgb,var(--color-primary)_88%,var(--color-base-100))] enabled:not-aria-busy:active:bg-[color-mix(in_srgb,var(--color-primary)_76%,var(--color-base-100))] disabled:bg-base-300 disabled:text-muted",
   secondary:
-    "border border-control bg-transparent text-base-content enabled:not-aria-busy:hover:bg-base-200 enabled:not-aria-busy:active:bg-base-300 disabled:border-line disabled:text-muted",
+    "border-2 border-base-content bg-transparent text-base-content enabled:not-aria-busy:hover:bg-base-200 enabled:not-aria-busy:active:bg-base-300 disabled:border-line disabled:text-muted",
 };
 
 export function Button({

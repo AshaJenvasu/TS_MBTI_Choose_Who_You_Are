@@ -62,8 +62,8 @@ export function QuizScreen() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-120 px-4 py-8 md:max-w-3xl md:py-12">
-      <h1 className="mb-6 font-heading text-h1 font-bold">แบบทดสอบ</h1>
+    <main className="mx-auto w-full max-w-112 px-4 py-4 md:py-12">
+      <h1 className="sr-only">แบบทดสอบ</h1>
       {content}
     </main>
   );
@@ -92,7 +92,7 @@ function QuizPlay({ ordered, answers, onAnswer }: QuizPlayProps) {
   if (!question) return null;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4 md:gap-8">
       <QuizProgressBar
         answered={answeredCount(answers, ordered)}
         total={ordered.length}

@@ -6,7 +6,7 @@ import "./globals.css";
 // Options are literals on purpose: the vinext build plugin only self-hosts a font it can read statically.
 const trirong = Trirong({
   subsets: ["thai", "latin"],
-  weight: ["600", "700"],
+  weight: ["700"],
   variable: "--font-trirong",
 });
 const plex = IBM_Plex_Sans_Thai_Looped({

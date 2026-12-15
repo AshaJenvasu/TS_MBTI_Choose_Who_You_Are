@@ -4,23 +4,23 @@
   logs: false;
 }
 
-/* Theme B "candle hall" (DESIGN.md). This file is the only place a colour value is written. */
+/* Theme C "house-sorting card" (DESIGN.md). This file is the only place a colour value is written. */
 @plugin "daisyui/theme" {
   name: "hall";
   default: true;
   color-scheme: dark;
-  --color-base-100: #241719;
-  --color-base-200: #33222a;
-  --color-base-300: #42303a;
-  --color-base-content: #f6ecdd;
-  --color-primary: #f6ecdd;
-  --color-primary-content: #241719;
+  --color-base-100: #1d1533;
+  --color-base-200: #2a1f47;
+  --color-base-300: #3a2d5e;
+  --color-base-content: #fbf0d4;
+  --color-primary: #ffc83d;
+  --color-primary-content: #17100c;
   --color-error: #ff9c8f;
-  --color-error-content: #241719;
+  --color-error-content: #17100c;
   --color-success: #8fd6a8;
-  --color-success-content: #241719;
+  --color-success-content: #17100c;
   --color-warning: #f0b566;
-  --color-warning-content: #241719;
+  --color-warning-content: #17100c;
   --radius-field: 999px;
   --radius-box: 16px;
   --radius-selector: 8px;
@@ -32,13 +32,20 @@
 }
 
 @theme {
-  --color-muted: #cdb9a8;
-  --color-line: #5a424b;
-  --color-control: #9a7f8b;
+  --color-card: #fbf0d4;
+  --color-ink: #17100c;
+  --color-muted: #cfc2e4;
+  --color-line: #54447c;
+  --color-control: #9a86c4;
+
+  --radius-arch: 999px 999px 16px 16px;
+  --shadow-glow: 0 0 50px color-mix(in srgb, var(--color-primary) 55%, transparent);
 
   --font-sans: var(--font-plex), "IBM Plex Sans Thai Looped", sans-serif;
   --font-heading: var(--font-trirong), "Trirong", serif;
 
+  --text-type: 4.375rem;
+  --text-type--line-height: 1.1;
   --text-display: 2.5rem;
   --text-display--line-height: 1.3;
   --text-h1: 1.75rem;

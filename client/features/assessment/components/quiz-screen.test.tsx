@@ -128,11 +128,57 @@ describe("QuizScreen: answering (AC1)", () => {
     expect(radios()[3]!.checked).toBe(true);
   });
 
-  it("shows which question is on screen", async () => {
+  it("shows which card is on screen, and follows next", async () => {
     stubQuestions();
     renderScreen();
     await ready();
-    expect(screen.getByText("ข้อ 1 จาก 24")).toBeTruthy();
+    expect(screen.getByText("ไพ่ใบที่ 1")).toBeTruthy();
+    next();
+    expect(screen.getByText("ไพ่ใบที่ 2")).toBeTruthy();
+    expect(screen.queryByText("ไพ่ใบที่ 1")).toBeNull();
+  });
+
+  it("has no 'ข้อ N จาก 24' and no 'N / 24' in the top row (DESIGN.md, top row)", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/ข้อ \d+ จาก/);
+    expect(text).not.toMatch(/\d+ \/ 24/);
+  });
+
+  it("keeps the page heading for screen readers but hides it from the eye", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    const heading = screen.getByRole("heading", { level: 1, name: "แบบทดสอบ" });
+    expect(heading.className).toMatch(/\bsr-only\b/);
+  });
+
+  it("puts a decorative star above the question, hidden from screen readers", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    const question = screen.getByRole("heading", { level: 2 });
+    const star = question.parentElement?.querySelector("svg");
+    expect(star?.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.getByRole("radiogroup").getAttribute("aria-labelledby")).toBe(question.id);
+  });
+
+  it("marks the chosen answer with ✦ (not by colour alone), and only that one", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    const marks = () => radios().map((r) => (r.labels?.[0]?.textContent ?? "").includes("✦"));
+    expect(marks()).toEqual([false, false, false, false, false]);
+    answer(4);
+    expect(marks()).toEqual([false, false, false, true, false]);
+    answer(2);
+    expect(marks()).toEqual([false, true, false, false, false]);
+    const mark = radios()[1]!.labels?.[0]?.querySelector('[aria-hidden="true"]');
+    expect(mark?.textContent).toBe("✦");
+    next();
+    expect(marks()).toEqual([false, false, false, false, false]);
   });
 
   it("does not show the questions in id order (axes are not in a row)", async () => {
@@ -270,7 +316,7 @@ describe("QuizScreen: a reload in the background fails after the questions came"
 
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("ตอบแล้ว 2/24")).toBeTruthy();
-    expect(screen.getByText("ข้อ 2 จาก 24")).toBeTruthy();
+    expect(screen.getByText("ไพ่ใบที่ 2")).toBeTruthy();
     expect(radios()[0]!.checked).toBe(true);
   });
 

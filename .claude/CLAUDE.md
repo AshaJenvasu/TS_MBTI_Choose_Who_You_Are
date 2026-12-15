@@ -17,7 +17,7 @@ BOUNDED CONTEXTS:
 - SharedResultView = มุมมองผลที่แชร์ แบบ Anonymous เสมอ (mbtiType, character, house, goldenPair) ไม่มีชื่อ/ข้อมูลส่วนตัว/id ภายใน
 - CompatibilityLabel = ป้ายความเข้ากันของ 2 type: SAME_TYPE / GOLDEN_PAIR / COMPATIBLE / CHALLENGING / NEUTRAL (ตัดสินตามลำดับนี้ โดย COMPATIBLE/CHALLENGING มาจากตาราง mbti_type_compatibility)
   LATEST EVENT FLOW: เจ้าของผล → ShareResultLink (POST /api/share, X-Guest-Token หรือ session) → ShareLinkGenerated (201 ใหม่ / 200 ลิงก์เดิม, 1 ผล = 1 ลิงก์); Visitor → ViewSharedResult (GET /api/share/:shareToken, public) → SharedResultViewed (Anonymous view); Visitor (มีผลของตัวเอง) → CompareWithSharedResult (GET /api/share/:shareToken/compare?myResultId) → CompatibilityCalculated ({ label, myType, theirType }) | ไม่มี proof → 400 AUTH_REQUIRED | token ไม่พบ → 404 SHARE_NOT_FOUND | ไม่ใช่เจ้าของ/ไม่มีผล → 404 RESULT_NOT_FOUND
-  CURRENT FEATURE: DESIGN.md ทิศทาง B "โถงเทียน" เสร็จ (2026-12-11, แทนฉบับครีมพาร์ชเมนต์) ต่อจาก FE-1 โครงโฟลเดอร์ client/ · ถัดไป: Epic ④ Frontend (ธีมตาม DESIGN.md) · หนี้ก่อน deploy: 8-1, 2-1, 7-1/SD-1, 3-2, D-1 · ดู .scratch/design-system/HANDOFF.md, .scratch/fe-1/HANDOFF.md, .scratch/code-review/HANDOFF.md, docs/architecture.md
+  CURRENT FEATURE: DESIGN.md ทิศทาง C "ไพ่คัดบ้าน" เสร็จ (2026-12-15, แทน B โถงเทียน) · F1-1b หน้าตาแบบ C ของ theme/ปุ่ม/จอทำแบบทดสอบ เสร็จรอ commit ต่อจาก F1-1 · ถัดไป: F1-2 ส่งคำตอบ (Epic ④ Frontend) · หนี้ก่อน deploy: 8-1, 2-1, 7-1/SD-1, 3-2, D-1 · ดู .scratch/fe-epic-1/HANDOFF.md, .scratch/design-system/HANDOFF.md, .scratch/fe-1/HANDOFF.md, .scratch/code-review/HANDOFF.md, docs/architecture.md
 
 ## Working style
 
