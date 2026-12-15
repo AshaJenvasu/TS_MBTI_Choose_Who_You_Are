@@ -105,6 +105,7 @@ BOUNDED CONTEXTS:
   ├── shared/ui/              # button.tsx, design-screen.tsx (หน้า /design) + เทส
   └── scripts/dev/            # proxy-stub.ts, verify-proxy.ts
   ```
+  - route หน้าผล: `/result/[resultId]` (resultId อยู่ใน URL ได้ · guest token อยู่ใน localStorage คีย์ `mbti:guest-token:v1:<resultId>` และส่งทาง header `X-Guest-Token` เท่านั้น **ห้ามอยู่ใน URL** · ห้ามมี `console.*` ใน ts/tsx ของ `app/` `features/` `shared/` — `rules.test.ts` ล็อก)
   - config อยู่ root: `next.config.ts` (proxy), `vite.config.ts`, `cloudflare.config.ts`, `vitest.config.ts` · `package.json` และ `bun.lock` แยกจาก `server/`
   - `rules.test.ts` (root) ล็อกกฎด้วยเครื่อง: ไม่มี route ขึ้นต้น `/api` · ไม่มีค่าสี (hex/rgb/hsl/oklch) ใน ts/tsx ของ `app/` `features/` `shared/` (ค่าสีอยู่ `app/globals.css` ที่เดียว) · ไม่มีไฟล์ `questions-smoke*`
   - `/design` = หน้า component dev only: `app/design/page.tsx` เรียก `notFound()` เมื่อ `NODE_ENV=production`
@@ -116,7 +117,7 @@ BOUNDED CONTEXTS:
   - "schema" = Zod validation ความหมายเดียวกับฝั่ง server (โฟลเดอร์ฝั่ง client ชื่อ `schemas/`)
   - ห้ามตั้ง top-level ตามหน้าจอหรือชนิดไฟล์ (เช่น `quiz/`, `components/`, `lib/`)
 - scripts/ = เครื่องมือ dev ไม่ใช่โค้ดแอป ไม่ถูก import จากโค้ดแอป · ข้อยกเว้นนี้ใช้กับ scripts/ เท่านั้น
-- คำสั่ง (ใน `client/`): `bun run dev` · `bun run test` · `bun run typecheck` · `bun run proxy-stub` · `bun run proxy:verify` (ปิด dev server ก่อน · ข้อ 4 ต้องเปิด API จริง ไม่เปิด = ข้าม, exit 2) · หน้าที่เรียก API ต้องเปิด `cd server && bun run dev` ด้วย
+- คำสั่ง (ใน `client/`): `bun run dev` · `bun run verify` (= `bun run test && bun run typecheck` หยุดทันทีที่ขั้นใดล้ม · Definition of Done ของ client) · `bun run test` · `bun run typecheck` · `bun run proxy-stub` · `bun run proxy:verify` (ปิด dev server ก่อน · ข้อ 4 ต้องเปิด API จริง ไม่เปิด = ข้าม, exit 2) · หน้าที่เรียก API ต้องเปิด `cd server && bun run dev` ด้วย
 - proxy: `/api/*` ไป API ตาม `rewrites` ใน `next.config.ts` ปลายทางคือ env `API_PROXY_TARGET` (ค่าเริ่มต้น `http://127.0.0.1:8787`) ทดสอบกับ stub: `API_PROXY_TARGET=http://127.0.0.1:8799`
 - พอร์ต dev `5173` (ไม่ได้ตั้ง `strictPort`: ถ้าพอร์ตถูกใช้อยู่จะย้ายไป `5174`) · รัน dev ซ้อนในโปรเจกต์เดียวกันไม่ได้ (Vite ฟ้องว่ามี process อยู่แล้ว)
 - **กฎ: หน้าและ route ของ Next.js ห้ามใช้ path ที่ขึ้นต้น `/api`** (เป็นของ API ทั้งหมด, ADR-007)

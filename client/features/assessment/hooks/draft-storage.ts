@@ -51,3 +51,13 @@ export function writeDraft(storage: WritableStorage | null, answers: Answers): v
     // Nothing to do: the draft is a convenience, not the source of truth.
   }
 }
+
+/** After a successful send: the answers are now a result, so the next quiz starts empty. */
+export function clearDraft(storage: Pick<Storage, "removeItem"> | null): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Nothing to do: a draft left behind is only a convenience gone stale.
+  }
+}

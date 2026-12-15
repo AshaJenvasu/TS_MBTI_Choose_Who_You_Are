@@ -91,6 +91,40 @@ describe("rule: components use tokens, never a colour value", () => {
   });
 });
 
+describe("rule: nothing in the app logs (a guest token must never reach a log)", () => {
+  const CONSOLE_CALL = /\bconsole\s*\./;
+
+  function appSourceWithConsole(dir: string): string[] {
+    return walk(dir)
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
+      .filter((file) => CONSOLE_CALL.test(readFileSync(file, "utf8")))
+      .map((file) => relative(dir, file).replaceAll("\\", "/"));
+  }
+
+  it("the scanner finds console.log/error, not a word that only contains it", () => {
+    const dir = fixture({
+      "a.ts": 'console.log("x");',
+      "b.tsx": "console.error(e);",
+      "ok.ts": 'const consoleLike = "x"; // the console is not used',
+      "skipped.test.ts": "console.log(1);",
+    });
+    expect(appSourceWithConsole(dir).sort()).toEqual(["a.ts", "b.tsx"]);
+  });
+
+  it.each(["app", "features", "shared"])("client/%s has none", (folder) => {
+    expect(appSourceWithConsole(join(CLIENT_DIR, folder))).toEqual([]);
+  });
+});
+
+describe("rule: the verify script runs test, then typecheck, and stops at the first failure", () => {
+  it("package.json has it, joined with && in that order", () => {
+    const pkg = JSON.parse(readFileSync(join(CLIENT_DIR, "package.json"), "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts.verify).toBe("bun run test && bun run typecheck");
+  });
+});
+
 describe("rule: Button is a client component", () => {
   // It wraps onClick in a function. A server screen (design-screen) renders it, and React then
   // fails at request time with "Event handlers cannot be passed to Client Component props".

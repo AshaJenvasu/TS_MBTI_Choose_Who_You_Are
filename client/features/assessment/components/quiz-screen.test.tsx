@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DRAFT_STORAGE_KEY } from "@/features/assessment/schemas/draft-answers.schema";
 import { QuizScreen } from "./quiz-screen";
 
+// The screen sends the reader to the result page; these tests do not follow it.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 const questions = Array.from({ length: 24 }, (_, i) => ({ id: i + 1, text: `คำถามที่ ${i + 1}` }));
 
 function jsonResponse(body: unknown, status = 200) {

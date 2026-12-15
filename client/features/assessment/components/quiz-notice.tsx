@@ -5,10 +5,12 @@ type QuizNoticeProps = {
   message: string;
   onRetry: () => void;
   retrying: boolean;
+  /** The button's words. Say what it will do: "ลองใหม่" for loading, "ส่งอีกครั้ง" for sending. */
+  retryLabel?: string;
 };
 
 /** Failure or empty list: an icon and words (never colour alone) and a way to try again. */
-export function QuizNotice({ message, onRetry, retrying }: QuizNoticeProps) {
+export function QuizNotice({ message, onRetry, retrying, retryLabel = "ลองใหม่" }: QuizNoticeProps) {
   return (
     <div
       role="alert"
@@ -19,7 +21,7 @@ export function QuizNotice({ message, onRetry, retrying }: QuizNoticeProps) {
         <span>{message}</span>
       </p>
       <Button variant="secondary" loading={retrying} onClick={onRetry}>
-        ลองใหม่
+        {retryLabel}
       </Button>
     </div>
   );

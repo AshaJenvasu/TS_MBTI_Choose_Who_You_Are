@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Answers } from "@/features/assessment/schemas/draft-answers.schema";
+import { browserStorage } from "./browser-storage";
 import { readDraft, writeDraft } from "./draft-storage";
-
-/** `window.localStorage` can throw on access (blocked cookies, some private modes). */
-function browserStorage(): Storage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The answers of this guest, saved in the browser as they are given.

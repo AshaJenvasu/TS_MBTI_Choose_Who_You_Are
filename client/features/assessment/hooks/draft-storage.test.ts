@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DRAFT_STORAGE_KEY } from "@/features/assessment/schemas/draft-answers.schema";
-import { readDraft, writeDraft } from "./draft-storage";
+import { clearDraft, readDraft, writeDraft } from "./draft-storage";
 
 const ids = [1, 2, 3, 4, 5, 6];
 
@@ -92,5 +92,24 @@ describe("writeDraft when the storage cannot be used", () => {
       },
     };
     expect(() => writeDraft(storage, { 1: 3 })).not.toThrow();
+  });
+});
+
+describe("clearDraft (AC20: after a successful submit)", () => {
+  it("removes the saved draft", () => {
+    const removeItem = vi.fn();
+    clearDraft({ removeItem });
+    expect(removeItem).toHaveBeenCalledWith(DRAFT_STORAGE_KEY);
+  });
+
+  it("does nothing without storage, and survives a storage that throws", () => {
+    expect(() => clearDraft(null)).not.toThrow();
+    expect(() =>
+      clearDraft({
+        removeItem: () => {
+          throw new Error("blocked");
+        },
+      }),
+    ).not.toThrow();
   });
 });

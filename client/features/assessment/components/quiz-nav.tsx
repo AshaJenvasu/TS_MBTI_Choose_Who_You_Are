@@ -7,8 +7,9 @@ type QuizNavProps = {
   onNext: () => void;
   canSubmit: boolean;
   remaining: number;
-  /** F1-2 wires this to the API. Until then the open button does nothing. */
-  onSubmit?: () => void;
+  onSubmit: () => void;
+  /** The send is on its way: the button shows it is busy and ignores presses. */
+  sending: boolean;
 };
 
 export function QuizNav({
@@ -19,6 +20,7 @@ export function QuizNav({
   canSubmit,
   remaining,
   onSubmit,
+  sending,
 }: QuizNavProps) {
   return (
     <div className="flex flex-col gap-4">
@@ -30,7 +32,7 @@ export function QuizNav({
           ข้อถัดไป
         </Button>
       </div>
-      <Button disabled={!canSubmit} aria-describedby="submit-hint" onClick={onSubmit}>
+      <Button disabled={!canSubmit} loading={sending} aria-describedby="submit-hint" onClick={onSubmit}>
         ส่งคำตอบ
       </Button>
       <p id="submit-hint" aria-live="polite" className="text-center text-small text-muted">

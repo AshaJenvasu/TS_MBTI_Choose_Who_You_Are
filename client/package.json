@@ -39,6 +39,7 @@
     "start": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "verify": "bun run test && bun run typecheck",
     "proxy-stub": "bun run scripts/dev/proxy-stub.ts",
     "proxy:verify": "bun run scripts/dev/verify-proxy.ts",
     "deploy": "vinext-cloudflare deploy"
