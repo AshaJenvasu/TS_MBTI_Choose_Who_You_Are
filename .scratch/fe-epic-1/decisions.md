@@ -48,3 +48,19 @@
 
 ## ⚠️ Known gap
 - ส่งซ้ำหลังเน็ตหลุดอาจได้ผลซ้ำ 2 แถว · submit ไม่มี idempotency (โน้ต SHAPE-1 2 ธ.ค.) และรอบนี้ไม่แก้ backend
+
+## CONTENT-2 · รูปตัวละครจริง (16 ธ.ค. 2026)
+
+### 🔴 ผู้ใช้ตัดสิน
+- รูป ESFJ ที่ขาด ผู้ใช้วางไฟล์เพิ่มเอง · ครบ 16 ตามงาน ไม่ต้องยกเว้นในเทส
+- รูป 12 ไฟล์ขนาด 832×1216 → ตัดขอบล่าง 107px (ยึดขอบบน) แล้วขยายเป็น 900×1200 · หัวและมือด้านบนไม่ขาด · ต้นฉบับใน `trial-images/` ไม่แก้
+
+### 🟡 ตัดสินแทน (แก้ได้)
+- รูปอยู่ `client/public/characters/` · เป็น publicDir ของ Vite/vinext และออกไปเป็น Workers static assets (พิสูจน์ด้วย build + preview)
+- เทสล็อกรูปอยู่ `server/src/assessment/repositories/seed-images.test.ts` (path, มีไฟล์, WebP 900×1200) · เป็นเทสของ seed และอ่าน `client/public` ด้วย fs
+- ปรับขนาดด้วย `sharp` ที่มีใน `client/node_modules` อยู่แล้ว (script ครั้งเดียว ไม่อยู่ใน repo) · WebP q90 · 4 ไฟล์ที่ถูกขนาด copy ตรงตัว
+- fixture `/placeholder/...` ในเทสอื่น (client, `submit-test.services.test.ts`, `shared-result-view.test.ts`) ไม่แก้ · ไม่ได้อ่านจาก seed
+- ไม่ขยับ key แคช · แคชมีแค่ compatibility
+
+### ⚠️ Known gap
+- DB ที่มีข้อมูลอยู่แล้วได้ path ใหม่ต่อเมื่อรัน `bun run db:seed` เอง

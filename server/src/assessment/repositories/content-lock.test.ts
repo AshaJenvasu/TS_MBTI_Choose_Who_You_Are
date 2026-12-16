@@ -111,7 +111,7 @@ const expectedByType = EXPECTED.map(([type, house, tagline, body]) => ({
   type,
   house,
   name: type,
-  imageUrl: `/placeholder/${type.toLowerCase()}.png`, // images are not part of CONTENT-1
+  imageUrl: `/characters/${type.toLowerCase()}.webp`, // CONTENT-2; files: seed-images.test.ts
   description: `${tagline}\n\n${body}`,
 }));
 
@@ -139,7 +139,7 @@ describe("CONTENT-1 content lock — seed-data.ts (pure, no database)", () => {
     );
   });
 
-  it("every character is named exactly like its type, with the agreed description and the unchanged placeholder image", () => {
+  it("every character is named exactly like its type, with the agreed description and picture path", () => {
     expect(
       [...CHARACTERS]
         .map((c) => ({

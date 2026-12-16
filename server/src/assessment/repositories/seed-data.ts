@@ -1,5 +1,5 @@
 // Reference data for the 16 MBTI types (CONTENT-1): houses, characters and the compatibility rule.
-// Images are not part of this content yet: imageUrl stays a placeholder path.
+// imageUrl is a path the client serves from client/public (checked by seed-images.test.ts).
 // The wording is pinned by content-lock.test.ts; do not reword it without updating that file.
 
 /**
@@ -101,7 +101,7 @@ const PROFILES: Record<TypeCode, { tagline: string; body: string }> = {
 export const CHARACTERS = MBTI_TYPES.map(({ typeCode }) => ({
   mbtiType: typeCode,
   name: typeCode,
-  imageUrl: `/placeholder/${typeCode.toLowerCase()}.png`, // images: not part of CONTENT-1
+  imageUrl: `/characters/${typeCode.toLowerCase()}.webp`, // file in client/public (CONTENT-2)
   description: `${PROFILES[typeCode].tagline}\n\n${PROFILES[typeCode].body}`,
 }));
 
