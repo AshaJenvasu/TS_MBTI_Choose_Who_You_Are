@@ -11,6 +11,7 @@ import {
   firstUnansweredIndex,
   remainingCount,
 } from "@/features/assessment/hooks/quiz-progress";
+import { issueRevealTicket } from "@/features/assessment/hooks/reveal-ticket";
 import { useQuizDraft } from "@/features/assessment/hooks/use-quiz-draft";
 import { useSubmitAnswers } from "@/features/assessment/hooks/use-submit-answers";
 import type { Answers } from "@/features/assessment/schemas/draft-answers.schema";
@@ -83,9 +84,10 @@ function QuizPlay({ ordered, answers, onAnswer }: QuizPlayProps) {
   // Starts where the reader stopped. It is read once: answering must not move the page by itself.
   const [index, setIndex] = useState(() => firstUnansweredIndex(answers, ordered));
   const router = useRouter();
-  const { submit, sending, failed, failures } = useSubmitAnswers((resultId) =>
-    router.push(`/result/${resultId}`),
-  );
+  const { submit, sending, showFailure, failures } = useSubmitAnswers((resultId) => {
+    issueRevealTicket(resultId);
+    router.push(`/result/${resultId}`);
+  });
   // The reader pressed send at the bottom of the page, the error is at the top: bring it into view.
   const failedNotice = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -96,10 +98,14 @@ function QuizPlay({ ordered, answers, onAnswer }: QuizPlayProps) {
 
   return (
     <div className="flex flex-col gap-4 md:gap-8">
-      {failed && (
+      {showFailure && (
         <div ref={failedNotice} className="scroll-mt-4">
           <QuizNotice
-            message="ส่งคำตอบไม่สำเร็จ คำตอบของคุณยังอยู่ ลองส่งอีกครั้งนะ"
+            message={
+              sending
+                ? "กำลังส่งคำตอบอีกครั้ง…"
+                : "ส่งคำตอบไม่สำเร็จ คำตอบของคุณยังอยู่ ลองส่งอีกครั้งนะ"
+            }
             onRetry={() => submit(answers, ordered)}
             retrying={sending}
             retryLabel="ส่งอีกครั้ง"

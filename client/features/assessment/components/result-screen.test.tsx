@@ -197,3 +197,28 @@ describe("ResultScreen: a reload in the background fails after the result came",
     expect(screen.getByText(result.character.body)).toBeTruthy();
   });
 });
+
+describe("F1-3 AC13: the reader's side of each axis stands out", () => {
+  it("marks the letter of the type on each axis, for screen readers too", async () => {
+    stub(() => Promise.resolve(json(result)));
+    renderScreen();
+    await screen.findByRole("heading", { level: 1 });
+    const axes = within(screen.getByRole("region", { name: "สัดส่วนของแต่ละแกน" }));
+    const marked = axes.getAllByText("ฝั่งของคุณ").map((mark) => mark.parentElement?.textContent);
+    expect(marked).toHaveLength(4);
+    for (const [index, text] of ["I 70%", "N 60%", "T 80%", "J 70%"].entries()) {
+      expect(marked[index]).toContain(text);
+    }
+  });
+
+  it("takes the side from the type on a 50/50 axis (the server's tie rule is not done again)", async () => {
+    stub(() =>
+      Promise.resolve(json({ ...result, mbtiType: "ENTJ", breakdown: { ...result.breakdown, ei: 50 } })),
+    );
+    renderScreen();
+    await screen.findByRole("heading", { level: 1 });
+    const axes = within(screen.getByRole("region", { name: "สัดส่วนของแต่ละแกน" }));
+    expect(axes.getAllByText("ฝั่งของคุณ")[0]?.parentElement?.textContent).toContain("E 50%");
+  });
+});
+

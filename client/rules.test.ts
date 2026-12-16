@@ -142,3 +142,37 @@ describe("rule: the FE-0 smoke page is gone", () => {
     expect(left.map((file) => relative(CLIENT_DIR, file))).toEqual([]);
   });
 });
+
+describe("rule: text stays readable on every house colour (DESIGN.md, contrast >= 4.5:1)", () => {
+  const css = readFileSync(join(CLIENT_DIR, "app/globals.css"), "utf8");
+  const token = (pattern: RegExp): string => {
+    const found = css.match(pattern)?.[1];
+    if (!found) throw new Error(`globals.css has no ${pattern}`);
+    return found;
+  };
+  const hex = (name: string) => token(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`));
+  const rgb = (value: string) => [1, 3, 5].map((i) => Number.parseInt(value.slice(i, i + 2), 16));
+  const luminance = (channels: number[]) => {
+    const [r, g, b] = channels.map((c) => {
+      const s = c / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+  };
+  const contrast = (a: number[], b: number[]) => {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+  };
+
+  const share = Number(token(/color-mix\(\s*in srgb,\s*var\(--color-house\)\s*(\d+)%,\s*var\(--color-base-100\)\s*\)/));
+  const night = rgb(hex("base-100"));
+
+  it.each(["Foxwit", "Moonmoth", "Wolfward", "Swiftwing"])("%s", (house) => {
+    const colour = rgb(token(new RegExp(`\\[data-house="${house}"\\]\\s*\\{[^}]*--color-house:\\s*(#[0-9a-fA-F]{6})`)));
+    const page = colour.map((c, i) => Math.round((c * share) / 100 + (night[i] ?? 0) * (1 - share / 100)));
+    expect(share).toBe(28);
+    expect(contrast(rgb(hex("base-content")), page)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(rgb(hex("muted")), page)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+

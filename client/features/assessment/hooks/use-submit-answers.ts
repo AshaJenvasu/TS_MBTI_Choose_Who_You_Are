@@ -45,7 +45,7 @@ export function useSubmitAnswers(onSubmitted: (resultId: string) => void) {
     submit,
     /** Busy from the press until the page changes (a success keeps the button busy while it goes). */
     sending: mutation.isPending || mutation.isSuccess,
-    failed: mutation.isError,
+    showFailure: failures > 0 && !mutation.isSuccess,
     /** Grows by one on every failed send, so a screen can react to each failure (even two in a row). */
     failures,
   };

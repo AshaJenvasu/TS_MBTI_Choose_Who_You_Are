@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { fetchResult, ResultFetchError } from "@/features/assessment/api/result";
 import { browserStorage } from "@/features/assessment/hooks/browser-storage";
 import { readGuestToken } from "@/features/assessment/hooks/guest-token-storage";
+import { useReveal } from "@/features/assessment/hooks/use-reveal";
 import { Button } from "@/shared/ui/button";
 import { AxisBreakdown } from "./axis-breakdown";
 import { CompatibilityTypes } from "./compatibility-types";
 import { LoadingStatus } from "./loading-status";
 import { QuizNotice } from "./quiz-notice";
 import { ResultCard } from "./result-card";
+import { RevealCard } from "./reveal-card";
 
 export function ResultScreen({ resultId }: { resultId: string }) {
   const router = useRouter();
@@ -21,13 +23,33 @@ export function ResultScreen({ resultId }: { resultId: string }) {
     queryFn: () => fetchResult(resultId, readGuestToken(browserStorage(), resultId)),
     retry: false, // the reader has a retry button; silent retries would only look like a hang
   });
+  const reveal = useReveal(resultId, data !== undefined);
+  const faceUp = reveal.phase !== "waiting" && reveal.phase !== "ready";
+  const playing = reveal.phase === "revealing" || reveal.phase === "celebrating";
+  const card = (
+    <RevealCard
+      phase={reveal.phase}
+      motion={reveal.motion}
+      onFlip={reveal.flip}
+      onSkip={reveal.skip}
+    >
+      {data && (
+        <ResultCard
+          mbtiType={data.mbtiType}
+          character={data.character}
+          house={data.house}
+          onImageSettled={reveal.imageSettled}
+        />
+      )}
+    </RevealCard>
+  );
 
   // A result already on screen wins over a failed reload in the background (e.g. coming back to the
   // tab): react-query keeps `data` and sets the error, and the result must stay. The error page is
   // only for when there is no result at all.
   let content: React.ReactNode;
   if (isPending) {
-    content = <LoadingStatus message="กำลังโหลดผล…" />;
+    content = reveal.phase === "done" ? <LoadingStatus message="กำลังโหลดผล…" /> : card;
   } else if (!data) {
     content =
       error instanceof ResultFetchError && error.kind === "not-found" ? (
@@ -51,16 +73,36 @@ export function ResultScreen({ resultId }: { resultId: string }) {
   } else {
     content = (
       <div className="flex flex-col gap-8">
-        <ResultCard mbtiType={data.mbtiType} character={data.character} house={data.house} />
-        <AxisBreakdown breakdown={data.breakdown} />
-        <CompatibilityTypes
-          goldenPair={data.goldenPair}
-          compatibleTypes={data.compatibleTypes}
-          challengingTypes={data.challengingTypes}
-        />
+        {card}
+        {faceUp && (
+          <>
+            <AxisBreakdown mbtiType={data.mbtiType} breakdown={data.breakdown} />
+            <CompatibilityTypes
+              goldenPair={data.goldenPair}
+              compatibleTypes={data.compatibleTypes}
+              challengingTypes={data.challengingTypes}
+            />
+          </>
+        )}
       </div>
     );
   }
 
-  return <main className="mx-auto w-full max-w-112 px-4 py-4 md:py-12">{content}</main>;
+  return (
+    <div
+      data-house={data && faceUp ? data.house : undefined}
+      className="isolate min-h-dvh overflow-x-clip transition-[background-color] delay-(--reveal-turn) duration-(--reveal-burst)"
+      style={
+        playing
+          ? ({
+              "--reveal-turn": `${reveal.timing.turnMs}ms`,
+              "--reveal-burst": `${reveal.timing.burstMs}ms`,
+              "--reveal-celebrate": `${reveal.timing.celebrateMs}ms`,
+            } as React.CSSProperties)
+          : undefined
+      }
+    >
+      <main className="mx-auto w-full max-w-112 px-4 py-4 md:py-12">{content}</main>
+    </div>
+  );
 }

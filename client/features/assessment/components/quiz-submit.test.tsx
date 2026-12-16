@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DRAFT_STORAGE_KEY } from "@/features/assessment/schemas/draft-answers.schema";
 import { guestTokenKey } from "@/features/assessment/hooks/guest-token-storage";
+import { takeRevealTicket } from "@/features/assessment/hooks/reveal-ticket";
 import { QuizScreen } from "./quiz-screen";
 
 const push = vi.fn();
@@ -55,6 +56,7 @@ async function answerAll() {
 beforeEach(() => {
   localStorage.clear();
   push.mockClear();
+  takeRevealTicket(RESULT_ID);
 });
 afterEach(() => {
   cleanup();
@@ -93,6 +95,25 @@ describe("F1-2 AC6: a successful send", () => {
     fireEvent.click(submitButton());
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/result/${RESULT_ID}`));
     expect(localStorage.getItem(guestTokenKey(RESULT_ID))).toBeNull();
+  });
+});
+
+describe("F1-3 AC12: the reveal plays after a send that worked, and only then", () => {
+  it("gives the result page one reveal for this result", async () => {
+    stubApi(() => Promise.resolve(created()));
+    await answerAll();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(takeRevealTicket(RESULT_ID)).toBe(true);
+    expect(takeRevealTicket(RESULT_ID)).toBe(false);
+  });
+
+  it("gives none when the send failed", async () => {
+    stubApi(() => Promise.resolve(json({ error: {} }, 500)));
+    await answerAll();
+    fireEvent.click(submitButton());
+    await screen.findByRole("alert");
+    expect(takeRevealTicket(RESULT_ID)).toBe(false);
   });
 });
 
@@ -172,6 +193,25 @@ describe("F1-2 AC8: a failed send", () => {
     expect(submitCalls).toHaveLength(2);
     expect(submitCalls[1]?.body).toBe(submitCalls[0]?.body);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("F1-3: pressing 'ส่งอีกครั้ง' keeps the box in view while it sends", () => {
+  it("the box stays, says it is sending again, and its button is busy", async () => {
+    let finish: (r: Response) => void = () => {};
+    const outcomes = [
+      () => Promise.resolve(json({ error: {} }, 500)),
+      () => new Promise<Response>((resolve) => (finish = resolve)),
+    ];
+    stubApi(() => (outcomes.shift() as Submit)());
+    await answerAll();
+    fireEvent.click(submitButton());
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "ส่งอีกครั้ง" }));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/กำลังส่งคำตอบอีกครั้ง…/));
+    expect(screen.getByRole("button", { name: "ส่งอีกครั้ง" }).getAttribute("aria-busy")).toBe("true");
+    await act(async () => finish(created()));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/result/${RESULT_ID}`));
   });
 });
 

@@ -12,7 +12,7 @@ flowchart LR
   subgraph PUBLIC["🌐 Public"]
     U["👤 ผู้ใช้ · Browser"]
     FE["🎨 Frontend — vinext 1.4 · React 19 · TanStack Query<br/>dev: Vite · prod: Cloudflare Workers (มี config · ยังไม่ deploy)"]
-    IMG["🖼️ รูปตัวละคร 16 ตัว — static ไปกับ frontend<br/>ยังไม่มีไฟล์ · imageUrl = placeholder"]:::future
+    IMG["🖼️ รูปตัวละคร 16 ตัว — static ไปกับ frontend<br/>client/public/characters/*.webp · imageUrl = /characters/intj.webp เป็นต้น"]
   end
   subgraph APP["🔒 Backend — Hono 4 + zod-openapi · dev: Bun · 127.0.0.1:8787 · prod: Workers ❓ ยังไม่มี entry"]
     MW["🛡️ bodyLimit → auth (require/optional) → validate → handler<br/>/api/auth/* → Better Auth handler"]
@@ -38,7 +38,7 @@ flowchart LR
   AS -->|"HTTPS · GET /results/:id · fail-open 300 ms"| CACHE
   ID -->|"HTTPS · OAuth"| G
   MW -.- RL
-  FE -.- IMG
+  FE --- IMG
   APP -.->|"prod"| NEON
   classDef future stroke-dasharray: 5 5
 ```

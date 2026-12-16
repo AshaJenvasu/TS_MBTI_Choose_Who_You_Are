@@ -66,6 +66,9 @@ async function sendThenOpenResult() {
       <ResultScreen resultId={RESULT_ID} />
     </QueryClientProvider>,
   );
+  await waitFor(() => expect(document.querySelector("img")).toBeTruthy());
+  fireEvent.load(document.querySelector("img") as HTMLImageElement);
+  fireEvent.click(await screen.findByRole("button", { name: "แตะเพื่อพลิกไพ่" }));
 }
 
 beforeEach(() => {

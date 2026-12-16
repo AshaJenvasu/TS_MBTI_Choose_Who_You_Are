@@ -71,3 +71,47 @@ body {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+:where([data-house]) {
+  --color-burst: var(--color-primary);
+  background-color: color-mix(in srgb, var(--color-house) 28%, var(--color-base-100));
+}
+[data-house="Foxwit"] {
+  --color-house: #ddb2f2;
+}
+[data-house="Moonmoth"] {
+  --color-house: #6fcb96;
+}
+[data-house="Wolfward"] {
+  --color-house: #6a9ff0;
+}
+[data-house="Swiftwing"] {
+  --color-house: #f2d06b;
+  --color-burst: var(--color-base-content);
+}
+
+@keyframes reveal-burst {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes reveal-sparkle {
+  from,
+  to {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
