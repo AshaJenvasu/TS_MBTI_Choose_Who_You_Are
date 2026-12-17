@@ -8,6 +8,7 @@
 // Exit code: 0 = all four passed, 1 = a check failed, 2 = 1-3 passed but 4 was skipped.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { QUESTION_COUNT } from "../../features/assessment/hooks/question-order.ts";
 import { QuestionsResponse } from "../../features/assessment/schemas/list-questions.schema.ts";
 
 const CLIENT_DIR = fileURLToPath(new URL("../..", import.meta.url));
@@ -134,7 +135,7 @@ async function realApiCheck() {
   const got = { status: res.status, identical: proxied === direct, questions: count };
   check(
     "4 real API: GET /api/questions is the same through the proxy",
-    got.status === 200 && got.identical && count === 24,
+    got.status === 200 && got.identical && count === QUESTION_COUNT,
     got,
   );
   stop(dev.child);

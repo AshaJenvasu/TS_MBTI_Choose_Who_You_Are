@@ -1,17 +1,21 @@
-import type { Dichotomy } from "./question-bank";
+import { type Dichotomy, ITEMS_PER_AXIS } from "./question-bank";
+import { likertToWeight } from "./scoring";
 
-/** Largest |net score| of one axis: 6 items per axis × Likert weight ±2. */
-export const MAX_NET_SCORE = 12;
+/** Largest |net score| of one axis: 9 items per axis × weight ±2 (answer 5 → +2). */
+export const MAX_NET_SCORE = ITEMS_PER_AXIS * likertToWeight(5);
 
 export type Breakdown = { ei: number; sn: number; tf: number; jp: number };
 
 /**
- * Net axis score (-12..+12) → % of the axis's first letter (E/S/T/J), an integer 0..100.
+ * Net axis score (-MAX_NET_SCORE..+MAX_NET_SCORE, -18..+18) → % of the axis's first letter
+ * (E/S/T/J), an integer 0..100.
  * The only place this formula lives: submit and result detail both call it.
  *
- * Rounding is symmetric around 50 (ties round away from 50), so mirror leanings show
- * mirror numbers: +3 → 63 and -3 → 37 (plain Math.round would give 38, i.e. I 62%).
- * -12/0/+12 land on 0/50/100 exactly; only net 0 gives 50, so the % never
+ * Rounding is symmetric around 50 (ties round away from 50), so mirror leanings always show
+ * mirror numbers. With ±18 no whole net lands on a .5 tie (net · 100/36), so today it
+ * gives the same numbers as Math.round; it matters again if the number of items changes
+ * (with ±12, +3 → 63 and -3 → 37, where plain Math.round gave 38, i.e. I 62%).
+ * -18/0/+18 land on 0/50/100 exactly; only net 0 gives 50, so the % never
  * contradicts the letter (ties go to E/S/T/J in scoring.ts).
  */
 export function netScoreToPercentage(net: number): number {

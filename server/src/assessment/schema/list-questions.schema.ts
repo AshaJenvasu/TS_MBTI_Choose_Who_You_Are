@@ -4,7 +4,9 @@ import { z } from "@hono/zod-openapi";
 export const Question = z
   .object({
     id: z.number().int().openapi({ description: "Send it back as answers[].questionId" }),
-    text: z.string(),
+    scene: z.string().openapi({ description: "The situation, shown as the heading" }),
+    left: z.string().openapi({ description: "The left side: answer 1 leans here the most" }),
+    right: z.string().openapi({ description: "The right side: answer 5 leans here the most" }),
   })
   .openapi("Question");
 

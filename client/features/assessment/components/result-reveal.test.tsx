@@ -4,10 +4,14 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { guestTokenKey } from "@/features/assessment/hooks/guest-token-storage";
+import { REVEAL_TIMING } from "@/features/assessment/hooks/reveal-phase";
 import { issueRevealTicket, takeRevealTicket } from "@/features/assessment/hooks/reveal-ticket";
 import { ResultScreen } from "./result-screen";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+const FULL = REVEAL_TIMING.full;
+const REVEALING_MS = FULL.holdMs + FULL.turnMs + FULL.burstMs;
 
 const RESULT_ID = "7b1f3c0e-5d0a-4c53-9a39-0a3c2b8d1e11";
 const PICTURE = "/characters/intj.webp";
@@ -78,7 +82,7 @@ async function readyCard(strict = false) {
   const view = renderScreen(strict);
   await advance(0);
   fireEvent.load(picture(view.container));
-  await advance(600);
+  await advance(FULL.minWaitMs);
   return view;
 }
 
@@ -108,12 +112,12 @@ describe("F1-3 AC12: the card lies face down until it is ready", () => {
     expect(screen.queryByText("คู่ทอง")).toBeNull();
   });
 
-  it("stays face down for at least 600ms even when the result and picture come at once", async () => {
+  it("stays face down for the minimum wait even when the result and picture come at once", async () => {
     stubResult();
     const { container } = renderScreen();
     await advance(0);
     fireEvent.load(picture(container));
-    await advance(599);
+    await advance(FULL.minWaitMs - 1);
     expect(flipButton()).toBeNull();
     await advance(1);
     expect(flipButton()).toBeTruthy();
@@ -122,7 +126,7 @@ describe("F1-3 AC12: the card lies face down until it is ready", () => {
   it("waits for the picture, then gives the focus to the card", async () => {
     stubResult();
     const { container } = renderScreen();
-    await advance(1000);
+    await advance(FULL.minWaitMs + 500);
     expect(flipButton()).toBeNull();
     fireEvent.load(picture(container));
     await advance(0);
@@ -162,15 +166,15 @@ describe("F1-3 AC12/AC13: the flip", () => {
     expect(screen.getByText("E 30%")).toBeTruthy();
   });
 
-  it("reveals for 1s, celebrates with sparkles for 1.5s, then is done", async () => {
+  it("holds, turns and bursts, then celebrates with sparkles, then is done", async () => {
     const { container } = await readyCard();
     fireEvent.click(flipButton() as HTMLElement);
-    await advance(999);
+    await advance(REVEALING_MS - 1);
     expect(phase(container)).toBe("revealing");
     await advance(1);
     expect(phase(container)).toBe("celebrating");
     expect(screen.getByTestId("sparkles")).toBeTruthy();
-    await advance(1500);
+    await advance(FULL.celebrateMs);
     expect(phase(container)).toBe("done");
     expect(screen.queryByTestId("sparkles")).toBeNull();
   });
@@ -229,7 +233,7 @@ describe("F1-3: a result that does not load during the reveal", () => {
     fireEvent.click(screen.getByRole("button", { name: "ลองใหม่" }));
     await advance(0);
     fireEvent.load(picture(container));
-    await advance(600);
+    await advance(FULL.minWaitMs);
     expect(typeHeading()).toBeNull();
     fireEvent.click(flipButton() as HTMLElement);
     expect(typeHeading()?.textContent).toBe("INTJ");

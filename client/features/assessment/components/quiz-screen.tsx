@@ -21,7 +21,7 @@ import { QuizNotice } from "./quiz-notice";
 import { QuizProgressBar } from "./quiz-progress-bar";
 import { QuizQuestion } from "./quiz-question";
 
-type Question = { id: number; text: string };
+type Question = { id: number; scene: string; left: string; right: string };
 
 export function QuizScreen() {
   const { data, isPending, refetch, isFetching } = useQuery({

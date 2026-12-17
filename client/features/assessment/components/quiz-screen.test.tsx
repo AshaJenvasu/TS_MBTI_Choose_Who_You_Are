@@ -8,7 +8,15 @@ import { QuizScreen } from "./quiz-screen";
 // The screen sends the reader to the result page; these tests do not follow it.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-const questions = Array.from({ length: 24 }, (_, i) => ({ id: i + 1, text: `คำถามที่ ${i + 1}` }));
+const questions = Array.from({ length: 36 }, (_, i) => ({
+  id: i + 1,
+  scene: `ฉากที่ ${i + 1}`,
+  left: `ซ้ายข้อ ${i + 1}`,
+  right: `ขวาข้อ ${i + 1}`,
+}));
+
+// The five steps in value order: 1 leans to the left side the most, 5 to the right side.
+const STEPS = ["เอนฝั่งซ้ายมาก", "ค่อนไปซ้าย", "กลางๆ", "ค่อนไปขวา", "เอนฝั่งขวามาก"];
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -80,6 +88,15 @@ describe("QuizScreen: loading and failing (AC2)", () => {
       () => vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("fetch failed")))),
     ],
     ["a body of the wrong shape", () => stubQuestions({ questions: [{ id: 1 }] })],
+    ["the old 24 one-sentence questions", () =>
+      stubQuestions({
+        questions: Array.from({ length: 24 }, (_, i) => ({ id: i + 1, text: `คำถามที่ ${i + 1}` })),
+      }),
+    ],
+    ["24 two-sided questions (not 36)", () => stubQuestions({ questions: questions.slice(0, 24) })],
+    ["37 questions (not 36)", () =>
+      stubQuestions({ questions: [...questions, { id: 37, scene: "x", left: "l", right: "r" }] }),
+    ],
   ])("shows a Thai message and a retry button on %s", async (_name, arrange) => {
     arrange();
     renderScreen();
@@ -110,24 +127,51 @@ describe("QuizScreen: loading and failing (AC2)", () => {
 });
 
 describe("QuizScreen: answering (AC1)", () => {
-  it("shows one question with the five Thai labels", async () => {
+  it("shows one scene as the heading, both sides, and the five steps in value order", async () => {
     stubQuestions();
     renderScreen();
     await ready();
-    expect(screen.getByRole("radiogroup", { name: "คำถามที่ 1" })).toBeTruthy();
-    const labels = ["ไม่เห็นด้วยเลย", "ไม่ค่อยเห็นด้วย", "เฉยๆ", "ค่อนข้างเห็นด้วย", "เห็นด้วยมาก"];
-    expect(radios().map((r) => r.labels?.[0]?.textContent?.replace(/\s+/g, ""))).toEqual(
-      labels.map((text, i) => `${i + 1}${text}`),
-    );
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("ฉากที่ 1");
+    expect(screen.getByText("ซ้ายข้อ 1")).toBeTruthy();
+    expect(screen.getByText("ขวาข้อ 1")).toBeTruthy();
+    expect(radios().map((r) => r.value)).toEqual(["1", "2", "3", "4", "5"]);
+    STEPS.forEach((step, i) => {
+      expect((screen.getByRole("radio", { name: step }) as HTMLInputElement).value).toBe(
+        String(i + 1),
+      );
+    });
+  });
+
+  it("puts the left side before the right side (the words ซ้าย/ขวา in the steps stay true)", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    const left = screen.getByText("ซ้ายข้อ 1");
+    const right = screen.getByText("ขวาข้อ 1");
+    expect(left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(radios()[0]!.labels?.[0]?.textContent).toMatch(/ซ้าย/);
+    expect(radios()[4]!.labels?.[0]?.textContent).toMatch(/ขวา/);
+  });
+
+  it("gives a screen reader the scene as the group name and both sides, saying which is which", async () => {
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(
+      screen.getByRole("radiogroup", {
+        name: "ฉากที่ 1",
+        description: /ฝั่งซ้าย.*ซ้ายข้อ 1.*ฝั่งขวา.*ขวาข้อ 1/,
+      }),
+    ).toBeTruthy();
   });
 
   it("shows the progress as answered/total and moves it when an answer is picked", async () => {
     stubQuestions();
     renderScreen();
     await ready();
-    expect(screen.getByText("ตอบแล้ว 0/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 0/36")).toBeTruthy();
     answer(4);
-    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 1/36")).toBeTruthy();
     expect(radios()[3]!.checked).toBe(true);
   });
 
@@ -141,13 +185,13 @@ describe("QuizScreen: answering (AC1)", () => {
     expect(screen.queryByText("ไพ่ใบที่ 1")).toBeNull();
   });
 
-  it("has no 'ข้อ N จาก 24' and no 'N / 24' in the top row (DESIGN.md, top row)", async () => {
+  it("has no 'ข้อ N จาก 36' and no 'N / 36' in the top row (DESIGN.md, top row)", async () => {
     stubQuestions();
     renderScreen();
     await ready();
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/ข้อ \d+ จาก/);
-    expect(text).not.toMatch(/\d+ \/ 24/);
+    expect(text).not.toMatch(/\d+ \/ 36/);
   });
 
   it("keeps the page heading for screen readers but hides it from the eye", async () => {
@@ -189,10 +233,10 @@ describe("QuizScreen: answering (AC1)", () => {
     renderScreen();
     await ready();
     expect(screen.getByRole("radiogroup").getAttribute("aria-labelledby")).toBeTruthy();
-    expect(screen.getByText("คำถามที่ 1")).toBeTruthy();
+    expect(screen.getByText("ฉากที่ 1")).toBeTruthy();
     next();
-    expect(screen.getByText("คำถามที่ 7")).toBeTruthy();
-    expect(screen.queryByText("คำถามที่ 2")).toBeNull();
+    expect(screen.getByText("ฉากที่ 10")).toBeTruthy();
+    expect(screen.queryByText("ฉากที่ 2")).toBeNull();
   });
 
   it("goes back to the question before, with its answer kept", async () => {
@@ -202,7 +246,7 @@ describe("QuizScreen: answering (AC1)", () => {
     answer(2);
     next();
     fireEvent.click(screen.getByRole("button", { name: "ข้อก่อนหน้า" }));
-    expect(screen.getByText("คำถามที่ 1")).toBeTruthy();
+    expect(screen.getByText("ฉากที่ 1")).toBeTruthy();
     expect(radios()[1]!.checked).toBe(true);
   });
 
@@ -215,7 +259,7 @@ describe("QuizScreen: answering (AC1)", () => {
     );
   });
 
-  it("answers are radios of one group, so the keyboard works (AC4)", async () => {
+  it("answers are native radios of one group, so the keyboard works (AC4)", async () => {
     stubQuestions();
     renderScreen();
     await ready();
@@ -223,29 +267,32 @@ describe("QuizScreen: answering (AC1)", () => {
     expect(all).toHaveLength(5);
     expect(new Set(all.map((r) => r.name)).size).toBe(1);
     expect(all.every((r) => r.type === "radio")).toBe(true);
+    // The browser moves the arrow keys through the group in document order: 1 (left) .. 5 (right).
+    expect(all.map((r) => r.value)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
   });
 });
 
-describe("QuizScreen: sending is closed until all 24 are answered (AC3)", () => {
+describe("QuizScreen: sending is closed until all 36 are answered (AC3)", () => {
   it("is disabled and says how many are left", async () => {
     stubQuestions();
     renderScreen();
     await ready();
     expect(submit().disabled).toBe(true);
-    expect(screen.getByText("เหลืออีก 24 ข้อ")).toBeTruthy();
+    expect(screen.getByText("เหลืออีก 36 ข้อ")).toBeTruthy();
     answer(3);
-    expect(screen.getByText("เหลืออีก 23 ข้อ")).toBeTruthy();
+    expect(screen.getByText("เหลืออีก 35 ข้อ")).toBeTruthy();
   });
 
-  it("opens after the 24th answer", async () => {
+  it("opens after the 36th answer", async () => {
     stubQuestions();
     renderScreen();
     await ready();
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 36; i++) {
       answer(3);
-      if (i < 23) next();
+      if (i < 35) next();
     }
-    expect(screen.getByText("ตอบแล้ว 24/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 36/36")).toBeTruthy();
     expect(submit().disabled).toBe(false);
     expect(screen.queryByText(/เหลืออีก/)).toBeNull();
   });
@@ -263,9 +310,9 @@ describe("QuizScreen: remembering the answers (AC18)", () => {
 
     renderScreen();
     await ready();
-    expect(screen.getByText("ตอบแล้ว 2/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 2/36")).toBeTruthy();
     // The reader lands on the first question without an answer, not on the first one.
-    expect(screen.getByText("คำถามที่ 13")).toBeTruthy();
+    expect(screen.getByText("ฉากที่ 19")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "ข้อก่อนหน้า" }));
     expect(radios()[1]!.checked).toBe(true);
   });
@@ -276,9 +323,23 @@ describe("QuizScreen: remembering the answers (AC18)", () => {
     await ready();
     answer(4);
     expect(JSON.parse(localStorage.getItem(DRAFT_STORAGE_KEY) ?? "null")).toEqual({
-      version: 1,
+      version: 2,
       answers: { "1": 4 },
     });
+  });
+
+  it("does not apply the saved progress of the old 24-question quiz (CONTENT-3)", async () => {
+    // What the 24-question version saved: same ids, but 1-5 meant disagree..agree.
+    localStorage.setItem(
+      "mbti:quiz-draft:v1",
+      JSON.stringify({ version: 1, answers: { "1": 5, "10": 2, "19": 4 } }),
+    );
+    stubQuestions();
+    renderScreen();
+    await ready();
+    expect(screen.getByText("ตอบแล้ว 0/36")).toBeTruthy();
+    expect(screen.getByText("ฉากที่ 1")).toBeTruthy();
+    expect(radios().some((r) => r.checked)).toBe(false);
   });
 });
 
@@ -295,8 +356,8 @@ describe("QuizScreen: a reload in the background fails after the questions came"
     await failingRefetch(client);
 
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("คำถามที่ 13")).toBeTruthy();
-    expect(screen.getByText("ตอบแล้ว 2/24")).toBeTruthy();
+    expect(screen.getByText("ฉากที่ 19")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 2/36")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "ข้อก่อนหน้า" }));
     expect(radios()[1]!.checked).toBe(true);
   });
@@ -318,7 +379,7 @@ describe("QuizScreen: a reload in the background fails after the questions came"
     await failingRefetch(client);
 
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("ตอบแล้ว 2/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 2/36")).toBeTruthy();
     expect(screen.getByText("ไพ่ใบที่ 2")).toBeTruthy();
     expect(radios()[0]!.checked).toBe(true);
   });
@@ -329,7 +390,7 @@ describe("QuizScreen: a reload in the background fails after the questions came"
     await ready();
     await failingRefetch(client);
     answer(3);
-    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 1/36")).toBeTruthy();
   });
 });
 
@@ -339,20 +400,20 @@ describe("QuizScreen: a draft that cannot be used (AC19)", () => {
     stubQuestions();
     renderScreen();
     await ready();
-    expect(screen.getByText("ตอบแล้ว 0/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 0/36")).toBeTruthy();
     answer(3);
-    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 1/36")).toBeTruthy();
   });
 
   it("drops an answer whose id is not a question now and keeps the others", async () => {
     localStorage.setItem(
       DRAFT_STORAGE_KEY,
-      JSON.stringify({ version: 1, answers: { "1": 3, "999": 4, "2": 9 } }),
+      JSON.stringify({ version: 2, answers: { "1": 3, "999": 4, "2": 9 } }),
     );
     stubQuestions();
     renderScreen();
     await ready();
-    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 1/36")).toBeTruthy();
   });
 
   it("still works when localStorage throws on every use", async () => {
@@ -366,6 +427,6 @@ describe("QuizScreen: a draft that cannot be used (AC19)", () => {
     renderScreen();
     await ready();
     answer(5);
-    expect(screen.getByText("ตอบแล้ว 1/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 1/36")).toBeTruthy();
   });
 });

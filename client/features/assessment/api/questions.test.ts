@@ -27,27 +27,24 @@ async function failureOf(promise: Promise<unknown>): Promise<QuestionsFetchError
   throw new Error("expected fetchQuestions to reject, but it resolved");
 }
 
+/** A well-formed list of `length` two-sided questions. */
+const list = (length: number) =>
+  Array.from({ length }, (_, i) => ({
+    id: i + 1,
+    scene: `scene ${i + 1}`,
+    left: `left ${i + 1}`,
+    right: `right ${i + 1}`,
+  }));
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("fetchQuestions", () => {
-  it("returns the questions of a well-formed response", async () => {
-    const fake = stubFetch(() =>
-      jsonResponse({
-        questions: [
-          { id: 1, text: "first" },
-          { id: 2, text: "second" },
-        ],
-      }),
-    );
+  it("returns the 36 questions of a well-formed response", async () => {
+    const fake = stubFetch(() => jsonResponse({ questions: list(36) }));
 
-    await expect(fetchQuestions()).resolves.toEqual({
-      questions: [
-        { id: 1, text: "first" },
-        { id: 2, text: "second" },
-      ],
-    });
+    await expect(fetchQuestions()).resolves.toEqual({ questions: list(36) });
     expect(fake).toHaveBeenCalledTimes(1);
     expect(String(fake.mock.calls[0]?.[0])).toBe("/api/questions");
   });
@@ -57,13 +54,31 @@ describe("fetchQuestions", () => {
     await expect(fetchQuestions()).resolves.toEqual({ questions: [] });
   });
 
-  it("rejects an item without text", async () => {
-    stubFetch(() => jsonResponse({ questions: [{ id: 1 }] }));
+  it.each([1, 24, 35, 37])(
+    "rejects a list of %i questions: only 36 can be put in axis order",
+    async (length) => {
+      stubFetch(() => jsonResponse({ questions: list(length) }));
+      expect((await failureOf(fetchQuestions())).kind).toBe("shape");
+    },
+  );
+
+  it("rejects the old one-sentence shape { id, text }", async () => {
+    stubFetch(() =>
+      jsonResponse({ questions: list(36).map(({ id }) => ({ id, text: `q${id}` })) }),
+    );
+    expect((await failureOf(fetchQuestions())).kind).toBe("shape");
+  });
+
+  it.each(["scene", "left", "right"] as const)("rejects an item without %s", async (field) => {
+    const questions = list(36);
+    const { [field]: _dropped, ...rest } = questions[0]!;
+    stubFetch(() => jsonResponse({ questions: [rest, ...questions.slice(1)] }));
     expect((await failureOf(fetchQuestions())).kind).toBe("shape");
   });
 
   it("rejects an item whose id is not an integer", async () => {
-    stubFetch(() => jsonResponse({ questions: [{ id: "1", text: "x" }] }));
+    const questions = list(36);
+    stubFetch(() => jsonResponse({ questions: [{ ...questions[0], id: "1" }, ...questions.slice(1)] }));
     expect((await failureOf(fetchQuestions())).kind).toBe("shape");
   });
 
@@ -83,7 +98,7 @@ describe("fetchQuestions", () => {
   });
 
   it("rejects a non-2xx response with its status, even if the body looks right", async () => {
-    stubFetch(() => jsonResponse({ questions: [{ id: 1, text: "x" }] }, 502));
+    stubFetch(() => jsonResponse({ questions: list(36) }, 502));
     const err = await failureOf(fetchQuestions());
     expect(err.kind).toBe("http");
     expect(err.status).toBe(502);

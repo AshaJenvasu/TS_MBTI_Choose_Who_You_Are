@@ -47,7 +47,7 @@ export function createSubmitTestRoutes(db: Db, auth?: Auth) {
         content: { "application/json": { schema: SubmitTestResponse } },
       },
       400: {
-        description: "Answers are not exactly the 24 question ids with a 1-5 value each",
+        description: "Answers are not exactly the 36 question ids with a 1-5 value each",
         content: { "application/json": { schema: InvalidAnswersResponse } },
       },
       413: {

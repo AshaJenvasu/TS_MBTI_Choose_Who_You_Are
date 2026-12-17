@@ -27,7 +27,7 @@ export const OPENAPI_CONFIG = {
  */
 export const API_BASE = "/api";
 
-/** Largest request body of any route. The biggest real one (24 answers) is about 1 KB. */
+/** Largest request body of any route. The biggest real one (36 answers) is about 1.5 KB. */
 export const MAX_BODY_BYTES = 16 * 1024;
 
 /**

@@ -24,7 +24,7 @@ export type NewTestResult = {
   guestToken: string | null;
   mbtiType: string;
   matchedCharacterId: number;
-  /** Net axis scores from scoreAxes(), -12..+12 each. */
+  /** Net axis scores from scoreAxes(), -18..+18 each (MAX_NET_SCORE). */
   eiScore: number;
   snScore: number;
   tfScore: number;

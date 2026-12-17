@@ -13,6 +13,7 @@ import {
   stubGoogleTokenEndpoint,
   TEST_AUTH_CONFIG,
 } from "../../identity/testing/fake-google";
+import { MAX_NET_SCORE } from "../services/breakdown";
 import { QUESTIONS } from "../services/question-bank";
 
 // Test Postgres (a *_test database): created, migrated and seeded by src/db/testing/global-setup.ts.
@@ -39,8 +40,8 @@ async function signInAs(who: GoogleProfile) {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * Answers that push every axis toward `type`: agree strongly (5) with items whose
- * pole is in the type, disagree strongly (1) with the rest. Both add +2 toward the type.
+ * Answers that push every axis toward `type`: lean right the most (5) on items whose
+ * pole (the right side) is in the type, left the most (1) on the rest. Both add +2 toward the type.
  */
 const answersFor = (type: string) =>
   QUESTIONS.map((q) => ({
@@ -141,7 +142,7 @@ describe("POST /test/submit — AC1 guest submit succeeds", () => {
     expect(rows[0].created_at).toBeInstanceOf(Date);
   });
 
-  it("accepts the 24 answers in any order", async () => {
+  it("accepts the 36 answers in any order", async () => {
     const body = await (await submit({ answers: [...ENFP_ANSWERS].reverse() })).json();
     expect(body.mbtiType).toBe("ENFP");
   });
@@ -227,16 +228,16 @@ describe("POST /test/submit — AC3 invalid answers", () => {
   const withFirst = (patch: object) => [{ ...valid[0], ...patch }, ...valid.slice(1)];
 
   const cases: Array<[string, unknown]> = [
-    ["fewer than 24 answers", { answers: valid.slice(0, 23) }],
-    ["more than 24 answers", { answers: [...valid, { questionId: 1, value: 3 }] }],
+    ["fewer than 36 answers", { answers: valid.slice(0, 35) }],
+    ["more than 36 answers", { answers: [...valid, { questionId: 1, value: 3 }] }],
     ["empty answers", { answers: [] }],
     [
-      "duplicate questionId (24 items, id 24 replaced by id 1)",
-      { answers: [...valid.slice(0, 23), { questionId: 1, value: 3 }] },
+      "duplicate questionId (36 items, id 36 replaced by id 1)",
+      { answers: [...valid.slice(0, 35), { questionId: 1, value: 3 }] },
     ],
     [
-      "questionId not in QUESTIONS (25)",
-      { answers: [...valid.slice(0, 23), { questionId: 25, value: 3 }] },
+      "questionId not in QUESTIONS (37)",
+      { answers: [...valid.slice(0, 35), { questionId: 37, value: 3 }] },
     ],
     ["questionId 0", { answers: withFirst({ questionId: 0 }) }],
     ["non-integer questionId", { answers: withFirst({ questionId: 1.5 }) }],
@@ -245,7 +246,7 @@ describe("POST /test/submit — AC3 invalid answers", () => {
     ["non-integer value", { answers: withFirst({ value: 3.5 }) }],
     ["string value", { answers: withFirst({ value: "5" }) }],
     ["missing value", { answers: withFirst({ value: undefined }) }],
-    ["old format: plain numbers", { answers: Array<number>(24).fill(3) }],
+    ["old format: plain numbers", { answers: Array<number>(36).fill(3) }],
     ["answers missing", {}],
     ["answers not an array", { answers: "nope" }],
     ["malformed JSON", "{ not json"],
@@ -294,25 +295,27 @@ describe("OpenAPI document", () => {
     expect(doc.paths["/api/test/submit"]?.post).toBeDefined();
   });
 
-  it("documents the 24 { questionId, value } answers", () => {
+  it("documents the 36 { questionId, value } answers", () => {
     const schemas = doc.components?.schemas as Record<string, any>;
     const answers = schemas.SubmitTestRequest.properties.answers;
-    expect(answers.minItems).toBe(24);
-    expect(answers.maxItems).toBe(24);
+    expect(answers.minItems).toBe(36);
+    expect(answers.maxItems).toBe(36);
     expect(Object.keys(answers.items.properties).sort()).toEqual(["questionId", "value"]);
     expect(answers.items.properties.value.minimum).toBe(1);
     expect(answers.items.properties.value.maximum).toBe(5);
   });
 
-  it("gives docs UIs (Scalar) a valid example body: 24 unique ids, accepted by the API", async () => {
+  it("gives docs UIs (Scalar) a valid example body: 36 unique ids, accepted by the API", async () => {
     const schemas = doc.components?.schemas as Record<string, any>;
     const example = schemas.SubmitTestRequest.properties.answers.example;
 
-    expect(example).toHaveLength(24);
+    expect(example).toHaveLength(36);
     expect(example.map((a: any) => a.questionId)).toEqual(QUESTIONS.map((q) => q.id));
 
     const res = await submit({ answers: example });
     expect(res.status).toBe(201);
+    // The comment next to EXAMPLE_VALUES says which type it scores.
+    expect((await res.json()).mbtiType).toBe("ISFP");
   });
 
   it("documents the error shape { error: { code, message } }", () => {
@@ -342,20 +345,20 @@ describe("OpenAPI document", () => {
 // ---------------------------------------------------------------------------
 
 /**
- * Hand-computed set (same as scoring.test.ts "set 5"): net { EI: 7, SN: -9, TF: 5, JP: 7 } → ENTJ.
- * % of first letter = 50 + round-half-away-from-50(net / 24 * 100):
- *   EI  +7 → 50 + 29.17 → 79    SN  -9 → 50 - 37.5 → 12    TF  +5 → 50 + 20.83 → 71    JP  +7 → 79
+ * Hand-computed set (same as scoring.test.ts "set 4"): net { EI: 10, SN: -8, TF: 7, JP: 6 } → ENTJ.
+ * % of first letter = 50 + round-half-away-from-50(net / 36 * 100):
+ *   EI +10 → 50 + 27.78 → 78    SN  -8 → 50 - 22.22 → 28    TF  +7 → 50 + 19.44 → 69    JP  +6 → 50 + 16.67 → 67
  */
 const ENTJ_HAND_SET = [
-  [5, 2, 4, 3, 1, 4],
-  [1, 4, 2, 2, 5, 1],
-  [4, 3, 5, 3, 2, 4],
-  [5, 1, 4, 4, 2, 3],
+  [1, 5, 2, 4, 3, 4, 3, 5, 2],
+  [5, 1, 4, 2, 3, 2, 4, 3, 3],
+  [2, 4, 3, 5, 1, 3, 4, 4, 2],
+  [3, 5, 2, 4, 4, 3, 1, 4, 3],
 ]
   .flat()
   .map((value, i) => ({ questionId: i + 1, value }));
-const ENTJ_HAND_NET = { ei_score: 7, sn_score: -9, tf_score: 5, jp_score: 7 };
-const ENTJ_HAND_BREAKDOWN = { ei: 79, sn: 12, tf: 71, jp: 79 };
+const ENTJ_HAND_NET = { ei_score: 10, sn_score: -8, tf_score: 7, jp_score: 6 };
+const ENTJ_HAND_BREAKDOWN = { ei: 78, sn: 28, tf: 69, jp: 67 };
 
 const storedScores = async (resultId: string) =>
   (
@@ -392,18 +395,18 @@ describe("Ticket 5 — AC2 net scores are stored", () => {
     expect(await storedScores(resultId)).toEqual(ENTJ_HAND_NET);
   });
 
-  it("extremes are stored as ±12", async () => {
+  it("extremes are stored as ±18", async () => {
     const { resultId } = await (await submit({ answers: ENFP_ANSWERS })).json();
 
     expect(await storedScores(resultId)).toEqual({
-      ei_score: 12,
-      sn_score: -12,
-      tf_score: -12,
-      jp_score: -12,
+      ei_score: 18,
+      sn_score: -18,
+      tf_score: -18,
+      jp_score: -18,
     });
   });
 
-  it("columns are NOT NULL and CHECK-limited to -12..+12 in the DB itself", async () => {
+  it("columns are NOT NULL and CHECK-limited to -MAX_NET_SCORE..+MAX_NET_SCORE in the DB itself", async () => {
     const insert = (scores: [number | null, number, number, number]) =>
       pool.query(
         `insert into test_result (guest_token, mbti_type, matched_character_id,
@@ -413,19 +416,33 @@ describe("Ticket 5 — AC2 net scores are stored", () => {
         scores,
       );
 
-    await expect(insert([13, 0, 0, 0])).rejects.toMatchObject({
+    // CONTENT-3: the DB range must follow MAX_NET_SCORE, or a real extreme answer set
+    // (every axis at ±MAX_NET_SCORE) could not be saved.
+    await expect(insert([MAX_NET_SCORE + 1, 0, 0, 0])).rejects.toMatchObject({
       code: "23514",
       constraint: "test_result_ei_score_range",
     });
-    await expect(insert([-13, 0, 0, 0])).rejects.toMatchObject({
+    await expect(insert([-(MAX_NET_SCORE + 1), 0, 0, 0])).rejects.toMatchObject({
       code: "23514",
       constraint: "test_result_ei_score_range",
     });
+    for (const [column, scores] of [
+      ["sn", [0, MAX_NET_SCORE + 1, 0, 0]],
+      ["tf", [0, 0, MAX_NET_SCORE + 1, 0]],
+      ["jp", [0, 0, 0, MAX_NET_SCORE + 1]],
+    ] as const) {
+      await expect(insert([...scores])).rejects.toMatchObject({
+        code: "23514",
+        constraint: `test_result_${column}_score_range`,
+      });
+    }
     await expect(insert([null, 0, 0, 0])).rejects.toMatchObject({
       code: "23502",
       column: "ei_score",
     });
-    await expect(insert([12, -12, 0, 0])).resolves.toMatchObject({ rowCount: 1 });
+    await expect(
+      insert([MAX_NET_SCORE, -MAX_NET_SCORE, MAX_NET_SCORE, -MAX_NET_SCORE]),
+    ).resolves.toMatchObject({ rowCount: 1 });
   });
 });
 
@@ -456,7 +473,7 @@ describe("Ticket 5 — AC3 GET /results/:resultId shows the same breakdown later
       })
     ).json();
 
-    expect(detail.breakdown).toEqual({ ei: 37, sn: 63, tf: 50, jp: 0 });
+    expect(detail.breakdown).toEqual({ ei: 42, sn: 58, tf: 50, jp: 17 });
   });
 });
 

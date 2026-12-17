@@ -14,7 +14,7 @@ const AXIS_ORDER: readonly Dichotomy[] = ["EI", "SN", "TF", "JP"];
 
 const QUESTION_BY_ID = new Map(QUESTIONS.map((q) => [q.id, q]));
 
-/** Likert 1-5 -> weight -2..+2 (3 is neutral). */
+/** Answer 1-5 -> weight -2..+2 (3 is the middle; 1 leans left the most, 5 right the most). */
 export function likertToWeight(value: number): number {
   return value - 3;
 }
@@ -22,8 +22,8 @@ export function likertToWeight(value: number): number {
 /**
  * Net score per axis: (score of first letter) - (score of second letter).
  * Single pass over the answers, accumulating all 4 axes at once.
- * Each answer adds its weight to the side of the axis named by the question's pole,
- * so disagreeing (negative weight) with an item pushes toward the opposite letter.
+ * Each answer adds its weight to the side of the axis named by the question's pole (the
+ * letter of its right side), so leaning left (negative weight) pushes toward the opposite letter.
  * The input must already be validated (see submit-test.schema.ts).
  */
 export function scoreAxes(answers: readonly Answer[]): Record<Dichotomy, number> {

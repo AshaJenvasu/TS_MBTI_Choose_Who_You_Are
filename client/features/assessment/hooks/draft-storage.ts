@@ -2,6 +2,7 @@ import {
   AnswerValue,
   type Answers,
   DRAFT_STORAGE_KEY,
+  DRAFT_VERSION,
   StoredDraft,
 } from "@/features/assessment/schemas/draft-answers.schema";
 
@@ -46,7 +47,7 @@ export function readDraft(storage: ReadableStorage | null, validIds: readonly nu
 export function writeDraft(storage: WritableStorage | null, answers: Answers): void {
   if (!storage) return;
   try {
-    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ version: 1, answers }));
+    storage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ version: DRAFT_VERSION, answers }));
   } catch {
     // Nothing to do: the draft is a convenience, not the source of truth.
   }

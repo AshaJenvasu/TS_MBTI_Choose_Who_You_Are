@@ -53,7 +53,7 @@ export function useReveal(resultId: string, hasResult: boolean) {
   useEffect(() => {
     const ms =
       phase === "revealing"
-        ? timing.turnMs + timing.burstMs
+        ? timing.holdMs + timing.turnMs + timing.burstMs
         : phase === "celebrating"
           ? timing.celebrateMs
           : null;

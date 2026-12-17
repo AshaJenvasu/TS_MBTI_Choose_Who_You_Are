@@ -104,6 +104,34 @@ body {
   }
 }
 
+@keyframes reveal-tremble {
+  0%,
+  100% {
+    transform: rotate(0) scale(1);
+  }
+  15% {
+    transform: rotate(-1deg) scale(1.005);
+  }
+  30% {
+    transform: rotate(1.2deg) scale(1.01);
+  }
+  45% {
+    transform: rotate(-1.6deg) scale(1.015);
+  }
+  60% {
+    transform: rotate(2deg) scale(1.02);
+  }
+  75% {
+    transform: rotate(-2.4deg) scale(1.03);
+  }
+  90% {
+    transform: rotate(2.8deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(0) scale(1.05);
+  }
+}
+
 @keyframes reveal-sparkle {
   from,
   to {

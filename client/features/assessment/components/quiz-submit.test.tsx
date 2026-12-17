@@ -12,7 +12,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const RESULT_ID = "7b1f3c0e-5d0a-4c53-9a39-0a3c2b8d1e11";
 const TOKEN = "0c2a2b74-6bd6-4c0e-a4a2-6f2e4d3b9d10";
-const questions = Array.from({ length: 24 }, (_, i) => ({ id: i + 1, text: `คำถามที่ ${i + 1}` }));
+const questions = Array.from({ length: 36 }, (_, i) => ({
+  id: i + 1,
+  scene: `ฉากที่ ${i + 1}`,
+  left: `ซ้ายข้อ ${i + 1}`,
+  right: `ขวาข้อ ${i + 1}`,
+}));
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -46,9 +51,9 @@ async function answerAll() {
     </QueryClientProvider>,
   );
   await screen.findByRole("radiogroup");
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 36; i++) {
     fireEvent.click(radios()[i % 5]!);
-    if (i < 23) fireEvent.click(screen.getByRole("button", { name: "ข้อถัดไป" }));
+    if (i < 35) fireEvent.click(screen.getByRole("button", { name: "ข้อถัดไป" }));
   }
   expect(submitButton().disabled).toBe(false);
 }
@@ -75,8 +80,8 @@ describe("F1-2 AC6: a successful send", () => {
     const body = JSON.parse(submitCalls[0]?.body as string) as {
       answers: { questionId: number; value: number }[];
     };
-    expect(body.answers).toHaveLength(24);
-    expect(new Set(body.answers.map((a) => a.questionId)).size).toBe(24);
+    expect(body.answers).toHaveLength(36);
+    expect(new Set(body.answers.map((a) => a.questionId)).size).toBe(36);
     expect(body.answers.every((a) => a.value >= 1 && a.value <= 5)).toBe(true);
     expect(localStorage.getItem(guestTokenKey(RESULT_ID))).toBe(TOKEN);
   });
@@ -162,7 +167,7 @@ describe("F1-2 AC8: a failed send", () => {
     fireEvent.click(submitButton());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/ส่งคำตอบไม่สำเร็จ/);
-    expect(screen.getByText("ตอบแล้ว 24/24")).toBeTruthy();
+    expect(screen.getByText("ตอบแล้ว 36/36")).toBeTruthy();
     expect(radios().some((r) => r.checked)).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(submitCalls).toHaveLength(1);

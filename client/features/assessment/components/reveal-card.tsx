@@ -61,7 +61,7 @@ export function RevealCard({ phase, motion, onFlip, onSkip, children }: RevealCa
           aria-hidden="true"
           className={`pointer-events-none fixed inset-0 bg-[repeating-conic-gradient(from_0deg_at_50%_40%,var(--color-burst)_0deg_3deg,transparent_3deg_15deg)] [mask-image:radial-gradient(circle_at_50%_40%,transparent_15%,black_40%,transparent_85%)] ${
             full
-              ? "z-10 animate-[reveal-burst_var(--reveal-burst)_ease-out_var(--reveal-turn)_both]"
+              ? "z-10 animate-[reveal-burst_var(--reveal-burst)_ease-out_var(--reveal-start)_both]"
               : "-z-10 opacity-50"
           }`}
         />
@@ -71,7 +71,9 @@ export function RevealCard({ phase, motion, onFlip, onSkip, children }: RevealCa
         <div
           className={[
             "grid transform-3d",
-            full && playing ? "rotate-y-180 transition-transform duration-(--reveal-turn)" : "",
+            full && playing
+              ? "rotate-y-180 transition-transform delay-(--reveal-hold) duration-(--reveal-turn)"
+              : "",
           ].join(" ")}
         >
           {phase !== "done" && (
@@ -86,6 +88,7 @@ export function RevealCard({ phase, motion, onFlip, onSkip, children }: RevealCa
                 CARD_FRAME,
                 "col-start-1 row-start-1 flex h-[calc(100dvh-2rem)] max-h-180 min-h-min flex-col items-center justify-center gap-4 self-start bg-ink px-3.5 py-5 backface-hidden md:h-[calc(100dvh-6rem)]",
                 full ? "" : "transition-opacity duration-(--reveal-turn)",
+                full && playing ? "animate-[reveal-tremble_var(--reveal-hold)_ease-in_both]" : "",
                 faceUp && !full ? "opacity-0" : "",
               ].join(" ")}
             >

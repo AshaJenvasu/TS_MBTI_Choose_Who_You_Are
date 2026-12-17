@@ -6,20 +6,25 @@ import { Character, House } from "./character.schema";
 const QUESTION_IDS = new Set(QUESTIONS.map((q) => q.id));
 
 // Example body for docs UIs (Scalar generates a broken one otherwise: every
-// questionId = 1). One value per question, in id order; this set scores ISFP.
-const EXAMPLE_VALUES = [1, 5, 2, 4, 4, 2, 4, 2, 5, 1, 3, 3, 2, 4, 1, 3, 5, 2, 2, 5, 1, 3, 4, 3];
+// questionId = 1). One value per question, in id order; this set scores ISFP
+// (scoring.test.ts "set 3").
+const EXAMPLE_VALUES = [
+  5, 1, 4, 2, 5, 3, 3, 2, 4, 1, 4, 2, 5, 3, 3, 2, 4, 3, 4, 2, 5, 3, 3, 1, 4, 3, 5, 5, 3, 4, 2, 3, 3,
+  4, 1, 3,
+];
 const EXAMPLE_ANSWERS = QUESTIONS.map((q, i) => ({
   questionId: q.id,
-  // biome-ignore lint/style/noNonNullAssertion: EXAMPLE_VALUES has one entry per question; question-bank.test.ts locks QUESTIONS at 24
+  // biome-ignore lint/style/noNonNullAssertion: EXAMPLE_VALUES has one entry per question; question-bank.test.ts locks QUESTIONS at 36
   value: EXAMPLE_VALUES[i]!,
 }));
 
 const Answer = z.object({
   questionId: z.number().int().openapi({
-    description: "id of a question in the question bank (1-24)",
+    description: "id of a question in the question bank (1-36)",
   }),
   value: z.number().int().min(1).max(5).openapi({
-    description: "Likert value: 1 strongly disagree .. 5 strongly agree",
+    description:
+      "1 leans to the left side the most .. 3 the middle .. 5 leans to the right side the most",
   }),
 });
 

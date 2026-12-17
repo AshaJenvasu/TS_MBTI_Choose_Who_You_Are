@@ -1,0 +1,279 @@
+# Test แดงก่อนเขียนโค้ด · CONTENT-3
+
+ดึงจาก log ของการรันก่อนแก้โค้ด (ชื่อ test + บรรทัดแรกของข้อความ)
+
+## server (74 รายการ)
+
+- `src/assessment/controllers/list-questions.controllers.test.ts > GET /api/questions > is public and answers 200 with exactly { questions: [{ id, scene, left, right }] }`
+  - `AssertionError: expected [ 'id', 'text' ] to deeply equal [ 'id', 'scene', 'left', 'right' ]`
+- `src/assessment/controllers/list-questions.controllers.test.ts > GET /api/questions > sends the approved scene, left and right: no axis, no pole, no letter of a direction`
+  - `AssertionError: expected [ { id: 1, …(1) }, …(23) ] to have a length of 36 but got 24`
+- `src/assessment/controllers/list-questions.controllers.test.ts > GET /api/questions > lists ids 1..36 in order`
+  - `AssertionError: expected [ Array(24) ] to deeply equal [ Array(36) ]`
+- `src/assessment/controllers/list-questions.controllers.test.ts > GET /api/questions > is documented as public, with exactly id, scene, left and right`
+  - `AssertionError: expected [ 'id', 'text' ] to deeply equal [ 'id', 'scene', 'left', 'right' ]`
+- `src/assessment/controllers/submit-test.controllers.test.ts > POST /test/submit — AC3 invalid answers > fewer than 36 answers → 400 INVALID_ANSWERS and no row saved`
+  - `AssertionError: expected 201 to be 400 // Object.is equality`
+- `src/assessment/controllers/submit-test.controllers.test.ts > OpenAPI document > documents the 36 { questionId, value } answers`
+  - `AssertionError: expected 24 to be 36 // Object.is equality`
+- `src/assessment/controllers/submit-test.controllers.test.ts > OpenAPI document > gives docs UIs (Scalar) a valid example body: 36 unique ids, accepted by the API`
+  - `AssertionError: expected [ { questionId: 1, value: 1 }, …(23) ] to have a length of 36 but got 24`
+- `src/assessment/controllers/submit-test.controllers.test.ts > Ticket 5 — AC1 submit returns the % breakdown > breakdown matches the hand-computed % of each first letter`
+  - `AssertionError: expected 400 to be 201 // Object.is equality`
+- `src/assessment/controllers/submit-test.controllers.test.ts > Ticket 5 — AC2 net scores are stored > the 4 columns hold exactly the net scores of the answers`
+  - `AssertionError: expected undefined to deeply equal { ei_score: 10, sn_score: -8, …(2) }`
+- `src/assessment/controllers/submit-test.controllers.test.ts > Ticket 5 — AC2 net scores are stored > extremes are stored as ±18`
+  - `AssertionError: expected { ei_score: 12, sn_score: -12, …(2) } to deeply equal { ei_score: 18, sn_score: -18, …(2) }`
+- `src/assessment/controllers/submit-test.controllers.test.ts > Ticket 5 — AC3 GET /results/:resultId shows the same breakdown later > detail breakdown equals the submit breakdown exactly`
+  - `AssertionError: expected 400 to be 200 // Object.is equality`
+- `src/assessment/controllers/submit-test.controllers.test.ts > Ticket 5 — AC3 GET /results/:resultId shows the same breakdown later > detail is computed from the stored columns (changing them changes the breakdown)`
+  - `AssertionError: expected undefined to deeply equal { ei: 42, sn: 58, tf: 50, jp: 17 }`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — AC4 boundary values > -18 → 0, 0 → 50, +18 → 100, exactly`
+  - `AssertionError: expected -25 to be +0 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — AC4 boundary values > the range is ±18 (9 items per axis × weight ±2)`
+  - `AssertionError: expected 12 to be 18 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > covers -MAX_NET_SCORE..+MAX_NET_SCORE, no more and no less`
+  - `AssertionError: expected [ -18, -17, -16, -15, -14, -13, …(31) ] to deeply equal [ Array(25) ]`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 1 → 53% undefined`
+  - `AssertionError: expected 54 to be 53 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 2 → 56% undefined`
+  - `AssertionError: expected 58 to be 56 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 3 → 58% undefined`
+  - `AssertionError: expected 63 to be 58 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 4 → 61% undefined`
+  - `AssertionError: expected 67 to be 61 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 5 → 64% undefined`
+  - `AssertionError: expected 71 to be 64 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 6 → 67% undefined`
+  - `AssertionError: expected 75 to be 67 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 7 → 69% undefined`
+  - `AssertionError: expected 79 to be 69 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 8 → 72% undefined`
+  - `AssertionError: expected 83 to be 72 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 9 → 75% undefined`
+  - `AssertionError: expected 88 to be 75 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 10 → 78% undefined`
+  - `AssertionError: expected 92 to be 78 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 11 → 81% undefined`
+  - `AssertionError: expected 96 to be 81 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 12 → 83% undefined`
+  - `AssertionError: expected 100 to be 83 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 13 → 86% undefined`
+  - `AssertionError: expected 104 to be 86 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 14 → 89% undefined`
+  - `AssertionError: expected 108 to be 89 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 15 → 92% undefined`
+  - `AssertionError: expected 113 to be 92 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 16 → 94% undefined`
+  - `AssertionError: expected 117 to be 94 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 17 → 97% undefined`
+  - `AssertionError: expected 121 to be 97 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net 18 → 100% undefined`
+  - `AssertionError: expected 125 to be 100 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -18 → 0% undefined`
+  - `AssertionError: expected -25 to be +0 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -17 → 3% undefined`
+  - `AssertionError: expected -21 to be 3 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -16 → 6% undefined`
+  - `AssertionError: expected -17 to be 6 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -15 → 8% undefined`
+  - `AssertionError: expected -13 to be 8 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -14 → 11% undefined`
+  - `AssertionError: expected -8 to be 11 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -13 → 14% undefined`
+  - `AssertionError: expected -4 to be 14 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -12 → 17% undefined`
+  - `AssertionError: expected +0 to be 17 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -11 → 19% undefined`
+  - `AssertionError: expected 4 to be 19 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -10 → 22% undefined`
+  - `AssertionError: expected 8 to be 22 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -9 → 25% undefined`
+  - `AssertionError: expected 12 to be 25 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -8 → 28% undefined`
+  - `AssertionError: expected 17 to be 28 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -7 → 31% undefined`
+  - `AssertionError: expected 21 to be 31 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -6 → 33% undefined`
+  - `AssertionError: expected 25 to be 33 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -5 → 36% undefined`
+  - `AssertionError: expected 29 to be 36 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -4 → 39% undefined`
+  - `AssertionError: expected 33 to be 39 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -3 → 42% undefined`
+  - `AssertionError: expected 37 to be 42 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -2 → 44% undefined`
+  - `AssertionError: expected 42 to be 44 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — every possible net score > net -1 → 47% undefined`
+  - `AssertionError: expected 46 to be 47 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > netScoreToPercentage — symmetric rounding > rounds to the nearest whole %: +1 → 53 / -1 → 47, +3 → 58 / -3 → 42`
+  - `AssertionError: expected 54 to be 53 // Object.is equality`
+- `src/assessment/services/breakdown.test.ts > toBreakdown > maps each axis net score to the % of its first letter (E, S, T, J)`
+  - `AssertionError: expected { ei: 92, sn: 17, tf: 79, jp: 75 } to deeply equal { ei: 78, sn: 28, tf: 69, jp: 67 }`
+- `src/assessment/services/question-bank.test.ts > QUESTIONS > has 36 questions with fixed ids 1..36 in order`
+  - `AssertionError: expected [ Array(24) ] to deeply equal [ Array(36) ]`
+- `src/assessment/services/question-bank.test.ts > QUESTIONS > has exactly 9 questions per axis, laid out by axis: 1-9 EI, 10-18 SN, 19-27 TF, 28-36 JP`
+  - `AssertionError: expected [ { id: 1, …(3) }, …(5) ] to have a length of 9 but got 6`
+- `src/assessment/services/question-bank.test.ts > QUESTIONS > every id has the approved pole`
+  - `AssertionError: expected { '1': 'E', '2': 'I', '3': 'E', …(21) } to deeply equal { '1': 'I', '2': 'E', '3': 'I', …(33) }`
+- `src/assessment/services/question-bank.test.ts > QUESTIONS > splits every axis 5:4: odd positions point to the second letter, even ones to the first`
+  - `AssertionError: expected [ 'E', 'I', 'E', 'E', 'I', 'E' ] to deeply equal [ 'I', 'E', 'I', 'E', 'I', 'E', …(3) ]`
+- `src/assessment/services/question-bank.test.ts > QUESTIONS > has a non-empty scene, left and right for every question`
+  - `TypeError: Cannot read properties of undefined (reading 'trim')`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — the side an answer leans to > leaning right (5) on an item whose right side is a first letter pushes toward it`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — the side an answer leans to > leaning right (5) on an item whose right side is a second letter pushes toward it`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — the side an answer leans to > 5 on an item with pole F pushes toward F`
+  - `AssertionError: expected 'J' to be 'F' // Object.is equality`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — the side an answer leans to > leaning left on a first-letter item pushes toward the other letter`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — the side an answer leans to > leaning left on a second-letter item pushes toward the other letter`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — the side an answer leans to > applies the same direction on every axis`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — uniform answers (5:4 split) > answering 5 everywhere is not a tie: the 5 second-letter items outweigh the 4`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — uniform answers (5:4 split) > answering 1 everywhere is not a tie: first letter wins every axis`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — uniform answers (5:4 split) > answering 3 everywhere (middle) falls back to ESTJ on purpose`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — ties default to E/S/T/J > a non-trivial exact tie (second +1, first +1 -> net 0) picks E`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — ties default to E/S/T/J > net -1 is enough to pick the second letter`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — hand-computed full 36-answer sets > set 1 -> ENFP`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — hand-computed full 36-answer sets > set 2 (three axes tie) -> ISTJ`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — hand-computed full 36-answer sets > set 3 (all axes decided) -> ISFP`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — hand-computed full 36-answer sets > set 4 (all axes decided) -> ENTJ`
+  - `Error: Unknown questionId 25`
+- `src/assessment/services/scoring.test.ts > calculateMbtiType — purity > is deterministic, ignores answer order, and does not mutate input`
+  - `Error: Unknown questionId 25`
+
+## client (61 รายการ)
+
+- `features/assessment/api/questions.test.ts > fetchQuestions > returns the 36 questions of a well-formed response`
+  - `AssertionError: promise rejected "QuestionsFetchError: Response did not mat… { …(2) }" instead of resolving`
+- `features/assessment/api/questions.test.ts > fetchQuestions > rejects the old one-sentence shape { id, text }`
+  - `Error: expected fetchQuestions to reject, but it resolved`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: loading and failing (AC2) > shows a Thai message and a retry button on the old 24 one-sentence questions`
+  - `TestingLibraryElementError: Unable to find role="alert"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: loading and failing (AC2) > asks the server again when retry is pressed, and then shows the quiz`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > shows one scene as the heading, both sides, and the five steps in value order`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > puts the left side before the right side (the words ซ้าย/ขวา in the steps stay true)`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > gives a screen reader the scene as the group name and both sides, saying which is which`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > shows the progress as answered/total and moves it when an answer is picked`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > shows which card is on screen, and follows next`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > has no 'ข้อ N จาก 36' and no 'N / 36' in the top row (DESIGN.md, top row)`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > keeps the page heading for screen readers but hides it from the eye`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > puts a decorative star above the question, hidden from screen readers`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > marks the chosen answer with ✦ (not by colour alone), and only that one`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > does not show the questions in id order (axes are not in a row)`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > goes back to the question before, with its answer kept`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > cannot go before the first question`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: answering (AC1) > answers are native radios of one group, so the keyboard works (AC4)`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: sending is closed until all 36 are answered (AC3) > is disabled and says how many are left`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: sending is closed until all 36 are answered (AC3) > opens after the 36th answer`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: remembering the answers (AC18) > keeps the answers and the progress after a reload`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: remembering the answers (AC18) > saves under the draft key`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: remembering the answers (AC18) > does not apply the saved progress of the old 24-question quiz (CONTENT-3)`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: a reload in the background fails after the questions came > keeps the question on screen and the answers, with no error page`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: a reload in the background fails after the questions came > keeps the answers when localStorage cannot be used (they live only in memory)`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: a reload in the background fails after the questions came > still lets the reader answer after the failed reload`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: a draft that cannot be used (AC19) > opens an empty quiz when the saved text is not JSON, and still takes answers`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: a draft that cannot be used (AC19) > drops an answer whose id is not a question now and keeps the others`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-screen.test.tsx > QuizScreen: a draft that cannot be used (AC19) > still works when localStorage throws on every use`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC6: a successful send > posts every answer by question id, keeps the token for this result and goes to the result page`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC6: a successful send > does not put the token in the page address`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC6: a successful send > keeps no token when the server gives none (a signed-in user), and still goes on`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-3 AC12: the reveal plays after a send that worked, and only then > gives the result page one reveal for this result`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-3 AC12: the reveal plays after a send that worked, and only then > gives none when the send failed`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC20: the saved draft > is cleared after a successful send`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC20: the saved draft > is kept after a failed send`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC7: pressing again while it is sending > makes one request, and the button is busy and does nothing`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC8: a failed send > says so in words, keeps the answers, and does not try again by itself`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC8: a failed send > also on no network`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC8: a failed send > also on a body of the wrong shape`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2 AC8: a failed send > sends again on 'ส่งอีกครั้ง' with the same answers, and then goes to the result`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-3: pressing 'ส่งอีกครั้ง' keeps the box in view while it sends > the box stays, says it is sending again, and its button is busy`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2: the error must be in view for a reader who pressed send at the bottom of the page > scrolls the error into view when the send fails, and not before`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2: the error must be in view for a reader who pressed send at the bottom of the page > does it again when the second send fails too`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/quiz-submit.test.tsx > F1-2: the error must be in view for a reader who pressed send at the bottom of the page > does not scroll when the send works`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/submit-without-storage.test.tsx > send, then see the result, when the browser cannot keep the token > storage is null: the result still opens in this page session`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/submit-without-storage.test.tsx > send, then see the result, when the browser cannot keep the token > storage cannot be read (the getter throws): the result still opens`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/components/submit-without-storage.test.tsx > send, then see the result, when the browser cannot keep the token > setItem throws: the result still opens`
+  - `TestingLibraryElementError: Unable to find role="radiogroup"`
+- `features/assessment/hooks/draft-storage.test.ts > writeDraft + readDraft > stores the answers by question id under a version`
+  - `AssertionError: expected { version: 1, answers: { '2': 4 } } to deeply equal { version: 2, answers: { '2': 4 } }`
+- `features/assessment/hooks/draft-storage.test.ts > readDraft never applies the draft of the 24-question quiz (CONTENT-3) > does not read the old key, even when it holds a well-formed draft`
+  - `AssertionError: expected { '1': 5, '2': 1 } to deeply equal {}`
+- `features/assessment/hooks/draft-storage.test.ts > readDraft never applies the draft of the 24-question quiz (CONTENT-3) > does not take an old version-1 draft copied under the current key`
+  - `AssertionError: expected { '1': 5, '2': 1 } to deeply equal {}`
+- `features/assessment/hooks/draft-storage.test.ts > readDraft never applies the draft of the 24-question quiz (CONTENT-3) > writes under a key that is not the old one`
+  - `AssertionError: expected 'mbti:quiz-draft:v1' not to be 'mbti:quiz-draft:v1' // Object.is equality`
+- `features/assessment/hooks/draft-storage.test.ts > readDraft keeps a draft that cannot be used from breaking the page > drops an answer outside 1-5 or not a whole number, and keeps the rest`
+  - `AssertionError: expected {} to deeply equal { '6': 5 }`
+- `features/assessment/hooks/draft-storage.test.ts > readDraft keeps a draft that cannot be used from breaking the page > drops an id that is not a question now, and keeps the rest`
+  - `AssertionError: expected {} to deeply equal { '1': 3 }`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > is laid out for 36 questions`
+  - `AssertionError: expected undefined to be 36 // Object.is equality`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > never puts two questions of the same axis next to each other`
+  - `AssertionError: positions 0 and 1: expected +0 not to be +0 // Object.is equality`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > takes one item of each axis in turn, in a fixed order`
+  - `AssertionError: expected [ Array(36) ] to deeply equal [ 1, 10, 19, 28, 2, 11, 20, 29, …(28) ]`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > throws on a list of 0 instead of showing it in its original order`
+  - `AssertionError: expected [Function] to throw an error`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > throws on a list of 5 instead of showing it in its original order`
+  - `AssertionError: expected [Function] to throw an error`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > throws on a list of 24 instead of showing it in its original order`
+  - `AssertionError: expected [Function] to throw an error`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > throws on a list of 35 instead of showing it in its original order`
+  - `AssertionError: expected [Function] to throw an error`
+- `features/assessment/hooks/question-order.test.ts > orderQuestions > throws on a list of 37 instead of showing it in its original order`
+  - `AssertionError: expected [Function] to throw an error`

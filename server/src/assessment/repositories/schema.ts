@@ -62,8 +62,9 @@ export const testResult = pgTable(
       .notNull()
       .references(() => character.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    // Net score per axis from scoreAxes(): (first letter) - (second letter), -12..+12.
-    // Kept instead of the 24 raw answers: enough to show the % breakdown again later.
+    // Net score per axis from scoreAxes(): (first letter) - (second letter), -18..+18
+    // (MAX_NET_SCORE; was -12..+12 with 24 questions, CONTENT-3).
+    // Kept instead of the 36 raw answers: enough to show the % breakdown again later.
     eiScore: integer("ei_score").notNull(),
     snScore: integer("sn_score").notNull(),
     tfScore: integer("tf_score").notNull(),
@@ -71,10 +72,12 @@ export const testResult = pgTable(
   },
   (t) => [
     check("test_result_user_or_guest", sql`${t.userId} IS NOT NULL OR ${t.guestToken} IS NOT NULL`),
-    check("test_result_ei_score_range", sql`${t.eiScore} BETWEEN -12 AND 12`),
-    check("test_result_sn_score_range", sql`${t.snScore} BETWEEN -12 AND 12`),
-    check("test_result_tf_score_range", sql`${t.tfScore} BETWEEN -12 AND 12`),
-    check("test_result_jp_score_range", sql`${t.jpScore} BETWEEN -12 AND 12`),
+    // ±18 = MAX_NET_SCORE (assessment/services/breakdown.ts); submit-test.controllers.test.ts
+    // checks that MAX_NET_SCORE is accepted and MAX_NET_SCORE + 1 refused.
+    check("test_result_ei_score_range", sql`${t.eiScore} BETWEEN -18 AND 18`),
+    check("test_result_sn_score_range", sql`${t.snScore} BETWEEN -18 AND 18`),
+    check("test_result_tf_score_range", sql`${t.tfScore} BETWEEN -18 AND 18`),
+    check("test_result_jp_score_range", sql`${t.jpScore} BETWEEN -18 AND 18`),
     // GET /results: WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT/OFFSET,
     // read in index order (no Sort). Also serves the per-user COUNT.
     // nullsFirst() is required: Drizzle defaults to NULLS LAST, but Postgres' plain DESC

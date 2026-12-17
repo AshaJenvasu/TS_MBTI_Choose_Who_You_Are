@@ -91,11 +91,13 @@ export function ResultScreen({ resultId }: { resultId: string }) {
   return (
     <div
       data-house={data && faceUp ? data.house : undefined}
-      className="isolate min-h-dvh overflow-x-clip transition-[background-color] delay-(--reveal-turn) duration-(--reveal-burst)"
+      className="isolate min-h-dvh overflow-x-clip transition-[background-color] delay-(--reveal-start) duration-(--reveal-burst)"
       style={
         playing
           ? ({
+              "--reveal-hold": `${reveal.timing.holdMs}ms`,
               "--reveal-turn": `${reveal.timing.turnMs}ms`,
+              "--reveal-start": `${reveal.timing.holdMs + reveal.timing.turnMs}ms`,
               "--reveal-burst": `${reveal.timing.burstMs}ms`,
               "--reveal-celebrate": `${reveal.timing.celebrateMs}ms`,
             } as React.CSSProperties)

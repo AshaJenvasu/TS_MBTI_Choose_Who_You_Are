@@ -58,3 +58,6 @@ session ใช้ cookie `SameSite=Lax` ถ้าหน้าบ้านกั�
 - **ยังไม่ได้ทดสอบ:** บน Workers · `BETTER_AUTH_URL` / redirect URI ยังไม่ได้ทำ
 - หัวข้อ 2: เหตุผล "ยังไม่มี client" ล้าสมัย (ยังไม่มี alias เหมือนเดิม)
 - **หนี้ของ SD-1 (วัดบน dev server 2026-12-08 ไม่มีเทสถาวร):** `X-Forwarded-For` และ `X-Real-IP` ที่ client ส่งมาเองผ่านถึง API ตามค่าเดิม ห้ามเชื่อค่าเหล่านี้
+
+## หมายเหตุอัปเดต (2026-12-17): CONTENT-3
+- `GET /api/questions` ส่ง `{ questions: [{ id, scene, left, right }] }` 36 ข้อ (แทน `{ id, text }` 24 ข้อ ในหัวข้อ 3 และหมายเหตุ 2026-12-04, 2026-12-08) ยังไม่ส่ง `dichotomy` หรือ `pole` · ข้อ 4 ของ `bun run proxy:verify` ตรวจว่าได้ 36 ข้อ (`QUESTION_COUNT`)
