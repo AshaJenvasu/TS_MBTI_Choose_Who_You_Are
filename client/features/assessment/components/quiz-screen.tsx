@@ -80,9 +80,27 @@ type QuizPlayProps = {
   onAnswer: (id: number, value: number) => void;
 };
 
+/**
+ * The card on screen. `byPick`: it came by itself after a pick, so the focus goes to its heading.
+ * `announcement`: what the live region says, set only when the card changes.
+ */
+type Place = { index: number; byPick: boolean; announcement: string };
+
 function QuizPlay({ ordered, answers, onAnswer }: QuizPlayProps) {
-  // Starts where the reader stopped. It is read once: answering must not move the page by itself.
-  const [index, setIndex] = useState(() => firstUnansweredIndex(answers, ordered));
+  // Starts where the reader stopped. It is read once: answering does not move it, a pick's
+  // timer or the buttons do.
+  const [place, setPlace] = useState<Place>(() => ({
+    index: firstUnansweredIndex(answers, ordered),
+    byPick: false,
+    announcement: "",
+  }));
+  const { index } = place;
+  const go = (to: number, byPick: boolean) =>
+    setPlace({
+      index: to,
+      byPick,
+      announcement: `ไพ่ใบที่ ${to + 1} · ตอบแล้ว ${answeredCount(answers, ordered)}/${ordered.length}`,
+    });
   const router = useRouter();
   const { submit, sending, showFailure, failures } = useSubmitAnswers((resultId) => {
     issueRevealTicket(resultId);
@@ -122,12 +140,18 @@ function QuizPlay({ ordered, answers, onAnswer }: QuizPlayProps) {
         question={question}
         value={answers[question.id]}
         onChange={(value) => onAnswer(question.id, value)}
+        onAdvance={index < ordered.length - 1 ? () => go(index + 1, true) : undefined}
+        focusHeading={place.byPick}
       />
+      {/* Outside the keyed question, so the region is already there when its words change. */}
+      <p aria-live="polite" className="sr-only">
+        {place.announcement}
+      </p>
       <QuizNav
         canGoBack={index > 0}
         canGoNext={index < ordered.length - 1}
-        onBack={() => setIndex(index - 1)}
-        onNext={() => setIndex(index + 1)}
+        onBack={() => go(index - 1, false)}
+        onNext={() => go(index + 1, false)}
         canSubmit={canSubmit(answers, ordered)}
         remaining={remainingCount(answers, ordered)}
         onSubmit={() => submit(answers, ordered)}

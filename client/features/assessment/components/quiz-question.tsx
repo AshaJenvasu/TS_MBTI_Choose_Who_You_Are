@@ -1,10 +1,18 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ANSWER_SCALE } from "./answer-scale";
 
 type QuizQuestionProps = {
   question: { id: number; scene: string; left: string; right: string };
   value: number | undefined;
   onChange: (value: number) => void;
+  /** Called 350ms after the last pick. Left out on the last question: it never sends by itself. */
+  onAdvance?: () => void;
+  /** Focus the heading on mount: the reader came here by a pick, not by a button. */
+  focusHeading?: boolean;
 };
+
+const ADVANCE_DELAY_MS = 350;
+const ARROW_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
 // Four-point star above the question. Decoration only: hidden from screen readers.
 function Star() {
@@ -21,15 +29,42 @@ function Star() {
 // them in value order (1 next to the left side), so the arrow keys and the words ซ้าย/ขวา agree.
 // A screen reader gets the scene as the group's name and both sides, each said with its side,
 // as the group's description.
-export function QuizQuestion({ question, value, onChange }: QuizQuestionProps) {
+// A click on a radio is a pick (tap, mouse, Space, a screen reader). The browser also clicks while
+// an arrow key moves through the group: that is browsing, and it stops a waiting pick. Enter, and
+// Space on a radio that is already checked, send no click, so the keys are picks by themselves.
+// The screen keys this component by question, so moving to another question drops the timer.
+export function QuizQuestion({ question, value, onChange, onAdvance, focusHeading }: QuizQuestionProps) {
   const labelId = `question-${question.id}`;
   const leftId = `${labelId}-left`;
   const rightId = `${labelId}-right`;
+  // Number of picks so far; 0 = nothing waits to go on. A new pick starts the 350ms again.
+  const [picks, setPicks] = useState(0);
+  const browsing = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const advance = useEffectEvent(() => onAdvance?.());
+
+  useEffect(() => {
+    if (picks === 0) return;
+    const timer = setTimeout(() => advance(), ADVANCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [picks]);
+
+  useEffect(() => {
+    if (focusHeading) heading.current?.focus();
+  }, []);
+
+  const pick = () => setPicks((count) => count + 1);
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 motion-safe:animate-[quiz-enter_200ms_ease-out]">
       <div className="mx-[3px] flex flex-col items-center gap-2 rounded-arch border-4 border-ink bg-card px-6 pt-8 pb-5 text-center text-ink ring-3 ring-primary">
         <Star />
-        <h2 id={labelId} className="text-balance font-heading text-h2 font-bold">
+        <h2
+          ref={heading}
+          id={labelId}
+          tabIndex={-1}
+          className="text-balance font-heading text-h2 font-bold outline-none!"
+        >
           {question.scene}
         </h2>
       </div>
@@ -38,6 +73,15 @@ export function QuizQuestion({ question, value, onChange }: QuizQuestionProps) {
         aria-labelledby={labelId}
         aria-describedby={`${leftId} ${rightId}`}
         className="flex flex-col gap-3 px-[3px]"
+        onKeyDown={(event) => {
+          if (ARROW_KEYS.has(event.key)) browsing.current = true;
+        }}
+        onKeyUp={() => {
+          browsing.current = false;
+        }}
+        onPointerDown={() => {
+          browsing.current = false;
+        }}
       >
         <div className="grid grid-cols-2 gap-2 font-semibold">
           <p id={leftId} className="rounded-box bg-base-200 p-3 text-left">
@@ -63,6 +107,17 @@ export function QuizQuestion({ question, value, onChange }: QuizQuestionProps) {
                   value={option.value}
                   checked={selected}
                   onChange={() => onChange(option.value)}
+                  onClick={() => (browsing.current ? setPicks(0) : pick())}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || event.repeat) return;
+                    onChange(option.value);
+                    pick();
+                  }}
+                  onKeyUp={(event) => {
+                    if (event.key !== " ") return;
+                    onChange(option.value);
+                    pick();
+                  }}
                   className="sr-only"
                 />
                 {/* Always takes its line, so picking an answer does not move the row. */}
